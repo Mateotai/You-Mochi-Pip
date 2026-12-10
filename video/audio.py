@@ -55,12 +55,17 @@ def place(buf, sig, at, gain=1.0):
 
 
 def knock(strength=1.0, wood=True):
-    n = int(SR * 0.5)
+    """Golpe seco y grave contra una pared: cuerpo grave + impacto + vibración de la pared."""
+    n = int(SR * 0.9)
     tt = np.arange(n) / SR
-    body = (np.sin(2 * np.pi * 95 * tt) * 0.9 + np.sin(2 * np.pi * 180 * tt) * 0.5) * np.exp(-tt * 28)
-    click = fft_filter(rng.standard_normal(n), lo=500, hi=2500) * np.exp(-tt * 140) * 0.6
-    sig = body + (click if wood else 0)
-    return sig * strength
+    f = 62 + 40 * np.exp(-tt * 30)  # caída de tono: pegada
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 9) * 1.2
+    mid = (np.sin(2 * np.pi * 150 * tt) * 0.7 + np.sin(2 * np.pi * 235 * tt) * 0.35) * np.exp(-tt * 22)
+    thud = fft_filter(rng.standard_normal(n), hi=350) * np.exp(-tt * 25) * 1.4
+    click = fft_filter(rng.standard_normal(n), lo=600, hi=3500) * np.exp(-tt * 120) * (0.9 if wood else 0.45)
+    rattle = fft_filter(rng.standard_normal(n), lo=1800, hi=6000) * np.exp(-tt * 14) * (np.sin(2 * np.pi * 31 * tt) > 0) * 0.08
+    sig = body + mid + thud + click + rattle
+    return np.tanh(sig * 1.3) * strength
 
 
 def tick():
@@ -114,9 +119,9 @@ amb += rain * env([(0, 0), (4.2, 0), (4.8, 1), (12.6, 1), (13.2, 0), (DUR, 0)]) 
 fx = np.zeros(N)
 # refuerzo grave bajo los "toc" narrados
 for k in [26.17, 27.74, 29.20, 54.29, 55.54, 56.87]:
-    place(fx, knock(0.45, wood=False), k - 0.01)
+    place(fx, knock(1.0, wood=False), k - 0.01)
 # los tres golpes finales, desde el armario
-for k, s in zip([85.45, 86.05, 86.65], [0.8, 0.9, 1.0]):
+for k, s in zip([85.45, 86.05, 86.65], [1.2, 1.35, 1.5]):
     place(fx, knock(s), k)
 # tic-tac del reloj en los primeros planos
 for t0, t1, hit in [(18.75, 21.0, 19.95), (50.2, 52.3, 50.9), (79.2, 81.3, 80.0)]:
@@ -146,7 +151,7 @@ mix = V + amb * duck + fx
 L = mix + amb * 0.02 * np.sin(2 * np.pi * 0.05 * t)
 R = mix - amb * 0.02 * np.sin(2 * np.pi * 0.05 * t)
 st = np.stack([L, R], 1)
-st /= np.abs(st).max() / 0.95
+st = np.tanh(st / (np.percentile(np.abs(st), 99.95) + 1e-9) * 0.9) * 0.95  # limitador suave
 pcm = (st * 32767).astype(np.int16)
 with wave.open('out/mix.wav', 'wb') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { STYLE } from './style.js';
 
 // ---------- utilidades ----------
 export function rng(seed) {
@@ -162,9 +163,13 @@ export const M = {
 
 // ---------- figura humana estilizada ----------
 export function makeFigure({ gown = 0xb9b5aa, skin = 0xcbb8a6, hair = 0x100c0a } = {}) {
-  const gM = M.std({ color: gown, roughness: 0.95 });
-  const sM = M.std({ color: skin, roughness: 0.7 });
-  const hM = M.std({ color: hair, roughness: 0.6 });
+  const clay = STYLE === 'plastilina', retro = STYLE === 'retro', sil = STYLE === 'siluetas';
+  if (clay) { gown = gown === 0xb9b5aa ? 0x8fa8cf : 0x5a4a6a; skin = 0xe9b896; hair = hair === 0x100c0a ? 0x3b2015 : 0x8a8580; }
+  if (retro) { gown = gown === 0xb9b5aa ? 0xcfc8b0 : 0x3a3530; skin = 0xd8c0a8; }
+  const mk = (color, rough) => sil ? new THREE.MeshBasicMaterial({ color: 0x000000 }) : M.std({ color, roughness: clay ? 1.0 : rough });
+  const gM = mk(gown, 0.95);
+  const sM = mk(skin, 0.7);
+  const hM = mk(hair, 0.6);
   const root = new THREE.Group();
   const cap = (r, l, m) => { const me = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 6, 14), m); me.castShadow = true; me.receiveShadow = true; return me; };
 
@@ -186,6 +191,26 @@ export function makeFigure({ gown = 0xb9b5aa, skin = 0xcbb8a6, hair = 0x100c0a }
   const eyeM = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: 0 });
   const eyes = new THREE.Group(); head.add(eyes);
   for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), eyeM); e.position.set(s * 0.035, 0.01, 0.097); eyes.add(e); }
+  // caras según el estilo
+  const face = new THREE.Group(); head.add(face);
+  if (clay) {
+    head.scale.setScalar(1.32);
+    const white = M.std({ color: 0xf4f1ea, roughness: 0.5 }), black = M.std({ color: 0x0a0806, roughness: 0.3 });
+    for (const s of [-1, 1]) {
+      const w = new THREE.Mesh(new THREE.SphereGeometry(0.027, 16, 12), white); w.scale.set(1, 1.15, 0.6); w.position.set(s * 0.04, 0.012, 0.092); face.add(w);
+      const pu = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 10), black); pu.position.set(s * 0.038, 0.006, 0.106); face.add(pu);
+      const hl = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); hl.position.set(s * 0.034 + 0.004, 0.012, 0.119); face.add(hl);
+      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.005, 0.028, 4, 8), M.std({ color: 0x2a160c })); brow.rotation.z = Math.PI / 2 + s * 0.35; brow.position.set(s * 0.04, 0.05, 0.088); face.add(brow);
+      const ck = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), M.std({ color: 0xe08a80 })); ck.scale.set(1, 0.6, 0.3); ck.position.set(s * 0.058, -0.03, 0.079); face.add(ck);
+    }
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 14, Math.PI), M.std({ color: 0x5a2018 })); mouth.position.set(0, -0.066, 0.09); face.add(mouth);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), sM); nose.position.set(0, -0.015, 0.1); face.add(nose);
+    eyes.position.z = 0.02;
+  } else if (retro) {
+    const black = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    for (const s of [-1, 1]) { const so = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), black); so.scale.set(1, 1.4, 0.4); so.position.set(s * 0.036, 0.012, 0.095); face.add(so); }
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), black); m.scale.set(1.3, 0.5, 0.4); m.position.set(0, -0.05, 0.097); face.add(m);
+  }
 
   const mkArm = (s) => {
     const sh = new THREE.Group(); sh.position.set(s * 0.19, 0.52, 0); spine.add(sh);

@@ -363,7 +363,7 @@ export function buildBedroom() {
     const a = kg.attributes.position.array;
     for (let i = 0; i < a.length; i += 3) {
       const dx = kBase[i] - BULGE.x, dy = kBase[i + 1] - (BULGE.y - H / 2);
-      a[i + 2] = amount * 0.11 * Math.exp(-(dx * dx + dy * dy) / (2 * 0.16 * 0.16));
+      a[i + 2] = amount * 0.17 * Math.exp(-(dx * dx + dy * dy) / (2 * 0.16 * 0.16));
     }
     kg.attributes.position.needsUpdate = true; kg.computeVertexNormals();
   }
@@ -535,12 +535,12 @@ export function shotBedroomKnocks(B) {
         look(camera, pos, tg); handheld(camera, t, 0.004); B.shaft.visible = false;
         // lenta aproximación durante los golpes
         camera.translateZ(-0.25 * smooth(range(t, 25.9, 30.4)));
-        shake(camera, t, ke * 0.018, 3);
+        shake(camera, t, ke * 0.045, 3);
         // ella se gira hacia la pared
               }
       camera.fov = fov; camera.updateProjectionMatrix();
       B.moon.intensity = 60;
-      return { exposure: 1.75, tint: [0.8, 0.9, 1.15], desat: 0.25, flash: ke * 0.05, aberr: ke * 1.5, fadeIn: 0.3, fadeOut: 0.3, cuts: [18.75, 21.0] };
+      return { exposure: 1.75, tint: [0.8, 0.9, 1.15], desat: 0.25, flash: ke * 0.14, aberr: ke * 3.5, fadeIn: 0.3, fadeOut: 0.3, cuts: [18.75, 21.0] };
     },
   };
 }
@@ -588,8 +588,8 @@ export function shotVigil(B) {
       setClockAround310(B, t, 50.9);
       // ella: respira, mira la pared; se sobresalta con cada golpe
       const S = B.sitter;
-      S.spine.rotation.x = -0.12 + Math.sin(t * 1.7) * 0.015 - ke * 0.08;
-      S.head.rotation.y = 0.75 + noise1(t * 0.4, 9) * 0.08 + ke * 0.25;
+      S.spine.rotation.x = -0.12 + Math.sin(t * 1.7) * 0.015 - ke * 0.16;
+      S.head.rotation.y = lerp(-0.75, 0.75, smooth(range(t, 50.6, 51.6))) + noise1(t * 0.4, 9) * 0.08 + ke * 0.4;
       S.head.rotation.x = 0.05 - ke * 0.1;
       let fov = 48;
       if (t < 48.5) {
@@ -604,10 +604,10 @@ export function shotVigil(B) {
       } else {
         const p = ease(range(t, 52.3, 57.7));
         look(camera, vlerp(v3(1.1, 1.6, 0.6), v3(0.55, 1.5, -0.4), p), v3(-1.5, 1.1, -2.6)); handheld(camera, t, 0.005); B.shaft.visible = false;
-        shake(camera, t, ke * 0.02, 7);
+        shake(camera, t, ke * 0.05, 7);
       }
       camera.fov = fov; camera.updateProjectionMatrix();
-      return { exposure: 1.75, tint: [0.8, 0.9, 1.15], desat: 0.25, flash: ke * 0.05, aberr: ke * 1.5, fadeIn: 0.35, fadeOut: 0.2, cuts: [48.5, 50.2, 52.3] };
+      return { exposure: 1.75, tint: [0.8, 0.9, 1.15], desat: 0.25, flash: ke * 0.14, aberr: ke * 3.5, fadeIn: 0.35, fadeOut: 0.2, cuts: [48.5, 50.2, 52.3] };
     },
   };
 }
@@ -638,10 +638,10 @@ export function shotWardrobe(B) {
         const pos = vlerp(v3(0.0, 1.6, 1.6), v3(1.25, 1.5, -0.35), p);
         look(camera, pos, v3(1.85, 1.35, -2.5)); B.shaft.visible = false;
         camera.translateZ(-0.25 * smooth(range(t, 87.2, 88.6)));
-        handheld(camera, t, 0.004); shake(camera, t, ke * 0.02, 9);
+        handheld(camera, t, 0.004); shake(camera, t, ke * 0.05, 9);
       }
       camera.fov = fov; camera.updateProjectionMatrix();
-      return { exposure: 1.75, tint: [0.8, 0.88, 1.15], desat: 0.3, flash: ke * 0.06, aberr: ke * 1.6 + eyes * 0.6, fadeIn: 0.3, fadeOut: 0.0, cuts: [79.2, 81.3], hardEnd: 88.5 };
+      return { exposure: 1.75, tint: [0.8, 0.88, 1.15], desat: 0.3, flash: ke * 0.16, aberr: ke * 3.5 + eyes * 0.6, fadeIn: 0.3, fadeOut: 0.0, cuts: [79.2, 81.3], hardEnd: 88.5 };
     },
   };
 }

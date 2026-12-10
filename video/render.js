@@ -27,7 +27,8 @@ function serve() {
 
 (async () => {
   const srv = await serve();
-  const url = `http://127.0.0.1:${srv.address().port}/index.html`;
+  const qs = new URLSearchParams({ style: opt('--style', 'maniqui'), ...(opt('--label') ? { label: opt('--label') } : {}) });
+  const url = `http://127.0.0.1:${srv.address().port}/index.html?${qs}`;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 400, height: 700 } });
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.error('[page]', m.text()); });
@@ -44,7 +45,7 @@ function serve() {
       const f = Math.round(parseFloat(s) * FPS);
       const t0 = Date.now();
       const data = await page.evaluate((f) => window.renderFrame(f), f);
-      fs.writeFileSync(path.join(dir, `t${parseFloat(s).toFixed(2)}.jpg`), Buffer.from(data.split(',')[1], 'base64'));
+      fs.writeFileSync(path.join(dir, `${opt('--style', 'maniqui')}_t${parseFloat(s).toFixed(2)}.jpg`), Buffer.from(data.split(',')[1], 'base64'));
       console.log('frame', f, 'ms', Date.now() - t0);
     }
   } else {
