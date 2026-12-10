@@ -3,8 +3,13 @@
 Uso: python3 audio.py  -> out/mix.wav
 """
 import subprocess
+import sys
 import wave
 import numpy as np
+
+# python3 audio.py [gancho_seg] [nv_inicio:nv_fin]
+HOOK = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0
+NV = tuple(map(float, sys.argv[2].split(':'))) if len(sys.argv) > 2 else None
 
 SR = 48000
 DUR = 89.0
@@ -140,6 +145,12 @@ gl = fft_filter(rng.standard_normal(N), lo=1500, hi=9000)
 gate = (np.sin(2 * np.pi * 13 * t) > 0.3) * (np.sin(2 * np.pi * 3.1 * t + 1) > -0.2)
 fx += gl * gate * env([(0, 0), (67.0, 0), (67.2, 0.5), (68.3, 0.5), (68.4, 0.9), (69.6, 0.9), (70.1, 0), (DUR, 0)]) * 0.03
 
+# siseo de cámara durante la grabación en visión nocturna
+if NV:
+    hiss = fft_filter(rng.standard_normal(N), lo=3000, hi=12000)
+    hiss /= np.abs(hiss).max()
+    fx += hiss * env([(0, 0), (NV[0] - 0.01, 0), (NV[0], 1), (NV[1], 1), (NV[1] + 0.01, 0), (DUR, 0)]) * 0.025
+
 fx = reverb(fx, 1.8, 0.4)
 amb = reverb(amb, 1.2, 0.2)
 
@@ -152,6 +163,19 @@ L = mix + amb * 0.02 * np.sin(2 * np.pi * 0.05 * t)
 R = mix - amb * 0.02 * np.sin(2 * np.pi * 0.05 * t)
 st = np.stack([L, R], 1)
 st = np.tanh(st / (np.percentile(np.abs(st), 99.95) + 1e-9) * 0.9) * 0.95  # limitador suave
+if HOOK > 0:
+    # gancho: golpe fuerte inmediato + impacto grave + nota disonante
+    nh = int(HOOK * SR)
+    th = np.arange(nh) / SR
+    h = np.zeros(nh)
+    place(h, knock(1.6), 0.12)
+    place(h, boom(HOOK), 0.12, 0.7)
+    sting = (np.sin(2 * np.pi * 466 * th) + np.sin(2 * np.pi * 494 * th) + 0.5 * np.sin(2 * np.pi * 988 * th)) * np.exp(-np.maximum(th - 0.12, 0) * 2.5) * (th > 0.12)
+    h += sting * 0.06
+    h = reverb(h, 1.2, 0.35)
+    h *= np.clip((HOOK - th) / 0.15, 0, 1)
+    h = np.tanh(h / (np.abs(h).max() + 1e-9) * 1.2) * 0.95
+    st = np.concatenate([np.stack([h, h], 1), st])
 pcm = (st * 32767).astype(np.int16)
 with wave.open('out/mix.wav', 'wb') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())

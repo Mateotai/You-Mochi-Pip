@@ -214,8 +214,8 @@ let shots = [], env = [];
 const toonPairs = [];
 function shotAt(t) { return shots.find((s) => t >= s.start && t < s.end) || shots[shots.length - 1]; }
 
-function drawLabel(t) {
-  if (CFG.eyeshine) {
+function drawLabel(t, nv = CFG.eyeshine) {
+  if (nv) {
     ctx.save(); ctx.strokeStyle = 'rgba(200,255,200,0.75)'; ctx.lineWidth = 6;
     for (const [x, y, sx, sy] of [[70, 250, 1, 1], [W - 70, 250, -1, 1], [70, H - 330, 1, -1], [W - 70, H - 330, -1, -1]]) {
       ctx.beginPath(); ctx.moveTo(x, y + sy * 80); ctx.lineTo(x, y); ctx.lineTo(x + sx * 80, y); ctx.stroke();
@@ -232,10 +232,57 @@ function drawLabel(t) {
   ctx.fillStyle = '#fff'; ctx.fillText(txt, W / 2, 158); ctx.restore();
 }
 
-window.renderFrame = (f) => {
+// Gancho inicial (?hook=segundos) y tramo en visión nocturna (?nv=inicio:fin, en tiempo de la historia)
+const qp = new URLSearchParams(location.search);
+const HOOK = parseFloat(qp.get('hook') || '0'), HOOKF = Math.round(HOOK * FPS);
+const NV = qp.get('nv') ? qp.get('nv').split(':').map(Number) : null;
+const NV_P = { exposure: 2.4, grain: 0.16, vig: 0.5 };
+
+function drawHookText(th) {
+  const kick = th >= 0.12 ? Math.exp(-(th - 0.12) * 7) : 0;
+  const lines = ['¿QUIÉN LLAMA', 'A LA PARED?'];
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  lines.forEach((ln, i) => {
+    const y = H * 0.155 + i * 150;
+    const jx = noise1(th * 50 + i, 3) * 14 * kick, jy = noise1(th * 47 + i, 6) * 14 * kick;
+    const sc = 1 + 0.08 * kick;
+    ctx.save(); ctx.translate(W / 2 + jx, y + jy); ctx.scale(sc, sc);
+    ctx.font = '900 128px Montserrat';
+    ctx.shadowColor = 'rgba(200,0,0,0.95)'; ctx.shadowBlur = 50;
+    ctx.lineWidth = 22; ctx.strokeStyle = '#000'; ctx.strokeText(ln, 0, 0);
+    ctx.shadowBlur = 0; ctx.fillStyle = i === 1 ? '#ff2a22' : '#ffffff'; ctx.fillText(ln, 0, 0);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+function renderHook(fAll) {
+  const th = fAll / FPS;
+  const shot = shots.find((s) => s.name === 'espejo');
+  const p = shot.update(75.9 + th * 0.4) || {};
+  const push = th >= 0.12 ? 1 - Math.exp(-(th - 0.12) * 5) : 0;
+  shot.camera.position.set(0.42 - 0.22 * push, 1.66 - 0.04 * push, 2.3 - 1.0 * push); shot.camera.lookAt(0.0, 1.5, -1.15);
+  shot.camera.fov = 42; shot.camera.updateProjectionMatrix();
+  const kick = th >= 0.12 ? Math.exp(-(th - 0.12) * 6) : 0;
+  shot.camera.position.x += noise1(th * 40, 1) * 0.03 * kick; shot.camera.position.y += noise1(th * 43, 2) * 0.03 * kick;
+  renderer.setRenderTarget(rt); renderer.render(shot.scene, shot.camera); renderer.setRenderTarget(null);
+  const U = post.uniforms;
+  U.uMode.value = 0; U.uTime.value = th; U.uFade.value = smooth((th - (HOOK - 0.18)) / 0.18);
+  U.uFlash.value = kick * 0.3; U.uAberr.value = 1.5 + kick * 4; U.uGrain.value = 0.06; U.uVig.value = 1; U.uDesat.value = 0.4;
+  U.uExposure.value = 1.7; U.uTint.value.set(1.1, 0.85, 0.85); U.uScratch.value = 1;
+  renderer.render(postScene, postCam);
+  ctx.clearRect(0, 0, W, H); ctx.drawImage(glc, 0, 0);
+  ctx.globalAlpha = 1 - U.uFade.value; drawHookText(th); ctx.globalAlpha = 1;
+  return out.toDataURL('image/jpeg', 0.94);
+}
+
+window.renderFrame = (fAll) => {
+  if (fAll < HOOKF) return renderHook(fAll);
+  const f = fAll - HOOKF;
   const tReal = f / FPS;
   // plastilina: animación a 12 fotogramas por segundo (stop-motion)
   const t = CFG.fps ? Math.floor(tReal * CFG.fps) / CFG.fps : tReal;
+  const nvNow = CFG.eyeshine || (NV && tReal >= NV[0] && tReal < NV[1]);
   const shot = shotAt(t);
   const p = shot.update(t) || {};
   if (STYLE === 'siluetas') { p.exposure = (p.exposure ?? 1) * 4.0; p.grain = 0.04; }
@@ -243,27 +290,34 @@ window.renderFrame = (f) => {
   if (STYLE === 'plastilina') { p.exposure = (p.exposure ?? 1) * 1.3; p.grain = 0.015; p.desat = (p.desat ?? 0.3) * 0.2; p.tint = [1.12, 1.0, 0.86]; p.aberr = (p.aberr || 0) * 0.3; }
   if (STYLE === 'anime') { p.exposure = (p.exposure ?? 1) * 2.4; p.grain = 0.012; p.desat = 0; p.aberr = (p.aberr || 0) * 0.3; }
   if (STYLE === 'manga') { p.exposure = (p.exposure ?? 1) * 3.0; p.grain = 0.015; p.aberr = 0; p.vig = 0.3; }
-  if (STYLE === 'vision') { p.exposure = (p.exposure ?? 1) * 2.4; p.grain = 0.16; p.desat = 0; p.vig = 0.5; }
   if (STYLE === 'papel') { p.exposure = (p.exposure ?? 1) * 1.55; p.grain = 0.02; p.desat = (p.desat ?? 0.3) * 0.3; p.tint = [1.1, 1.0, 0.85]; p.aberr = 0; p.vig = 0.7; }
-  if (CFG.eyeshine) for (const fg of FIGURES) fg.eyeM.opacity = Math.max(fg.eyeM.opacity, 0.85);
+  if (nvNow) {
+    p.exposure = (p.exposure ?? 1) * NV_P.exposure; p.grain = NV_P.grain; p.desat = 0; p.vig = NV_P.vig;
+    // interferencia al entrar y salir de la grabación
+    if (NV) { const edge = Math.min(Math.abs(tReal - NV[0]), Math.abs(tReal - NV[1])); p.aberr = (p.aberr || 0) + 3 * Math.exp(-edge * 12); }
+  }
+  const savedEyes = nvNow ? FIGURES.map((fg) => fg.eyeM.opacity) : null;
+  if (nvNow) for (const fg of FIGURES) fg.eyeM.opacity = Math.max(fg.eyeM.opacity, 0.85);
   for (const [a, b] of toonPairs) { if (a.emissiveIntensity !== undefined) b.emissiveIntensity = a.emissiveIntensity; b.opacity = a.opacity; }
   post.uniforms.uNear.value = shot.camera.near; post.uniforms.uFar.value = shot.camera.far;
   renderer.setRenderTarget(rt); renderer.render(shot.scene, shot.camera); renderer.setRenderTarget(null);
+  if (savedEyes) FIGURES.forEach((fg, i) => { fg.eyeM.opacity = savedEyes[i]; });
   const e = env[Math.min(env.length - 1, f)] || 0;
   let fade = 0;
   if (p.fadeIn) fade = Math.max(fade, 1 - smooth((t - shot.start) / p.fadeIn));
   if (p.fadeOut) fade = Math.max(fade, 1 - smooth((shot.end - t) / p.fadeOut));
   if (p.hardEnd && t >= p.hardEnd) fade = 1;
   const U = post.uniforms;
+  U.uMode.value = nvNow ? 6 : CFG.mode;
   U.uTime.value = tReal; U.uFade.value = clamp(fade); U.uFlash.value = p.flash || 0; U.uAberr.value = p.aberr || 0;
   U.uGrain.value = p.grain ?? 0.055; U.uVig.value = p.vig ?? 1; U.uDesat.value = p.desat ?? 0.3;
   U.uExposure.value = (p.exposure ?? 1) * (1 + 0.05 * e) * (1 + 0.03 * noise1(t * 2.3, 77));
-  U.uTint.value.set(...(p.tint || [1, 1, 1])); U.uScratch.value = STYLE === 'maniqui' || STYLE === 'manga' ? 1 : 0;
+  U.uTint.value.set(...(p.tint || [1, 1, 1])); U.uScratch.value = (STYLE === 'maniqui' || STYLE === 'manga') && !nvNow ? 1 : 0;
   renderer.render(postScene, postCam);
   ctx.clearRect(0, 0, W, H);
   ctx.drawImage(glc, 0, 0);
   drawSubs(tReal);
-  drawLabel(tReal);
+  drawLabel(tReal, nvNow);
   return out.toDataURL('image/jpeg', 0.94);
 };
 

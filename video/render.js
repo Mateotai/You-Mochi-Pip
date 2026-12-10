@@ -27,7 +27,8 @@ function serve() {
 
 (async () => {
   const srv = await serve();
-  const qs = new URLSearchParams({ style: opt('--style', 'maniqui'), ...(opt('--label') ? { label: opt('--label') } : {}) });
+  const qs = new URLSearchParams({ style: opt('--style', 'maniqui') });
+  for (const k of ['label', 'hook', 'nv']) if (opt('--' + k)) qs.set(k, opt('--' + k));
   const url = `http://127.0.0.1:${srv.address().port}/index.html?${qs}`;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 400, height: 700 } });
