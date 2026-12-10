@@ -1,0 +1,16 @@
+{
+  "name": "historia-de-miedo-short",
+  "version": "1.0.0",
+  "description": "Short vertical de terror en 3D (Three.js) renderizado fotograma a fotograma",
+  "scripts": {
+    "preview": "node render.js --preview 2,12,26.3,42,60,75.6,88",
+    "audio": "python3 audio.py",
+    "build": "bash build.sh"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/montserrat": "^5.3.1",
+    "@fontsource/special-elite": "^5.3.1",
+    "three": "^0.170.0"
+  }
+}
