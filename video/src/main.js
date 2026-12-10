@@ -243,7 +243,7 @@ function drawHookText(th) {
   const lines = ['¿QUIÉN LLAMA', 'A LA PARED?'];
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   lines.forEach((ln, i) => {
-    const y = H * 0.155 + i * 150;
+    const y = H * 0.6 + i * 150;  // franja central: sobrevive al recorte de la miniatura
     const jx = noise1(th * 50 + i, 3) * 14 * kick, jy = noise1(th * 47 + i, 6) * 14 * kick;
     const sc = 1 + 0.08 * kick;
     ctx.save(); ctx.translate(W / 2 + jx, y + jy); ctx.scale(sc, sc);
@@ -261,7 +261,7 @@ function renderHook(fAll) {
   const shot = shots.find((s) => s.name === 'espejo');
   const p = shot.update(75.9 + th * 0.4) || {};
   const push = th >= 0.12 ? 1 - Math.exp(-(th - 0.12) * 5) : 0;
-  shot.camera.position.set(0.42 - 0.22 * push, 1.66 - 0.04 * push, 2.3 - 1.0 * push); shot.camera.lookAt(0.0, 1.5, -1.15);
+  shot.camera.position.set(0.36 - 0.2 * push, 1.64 - 0.04 * push, 1.85 - 0.8 * push); shot.camera.lookAt(0.0, 1.42, -1.15);
   shot.camera.fov = 42; shot.camera.updateProjectionMatrix();
   const kick = th >= 0.12 ? Math.exp(-(th - 0.12) * 6) : 0;
   shot.camera.position.x += noise1(th * 40, 1) * 0.03 * kick; shot.camera.position.y += noise1(th * 43, 2) * 0.03 * kick;
