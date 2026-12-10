@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SUBS, FPS, DURATION } from './timeline.js';
 import { buildAllShots } from './scenes.js';
-import { clamp, smooth, noise1 } from './builders.js';
+import { clamp, smooth, noise1, FIGURES } from './builders.js';
 import { STYLE, CFG, LABEL } from './style.js';
 
 const W = 1080, H = 1920, RS = 0.8;
@@ -11,34 +11,57 @@ const renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: false, preser
 renderer.setPixelRatio(1); renderer.setSize(W, H, false);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const RETRO = STYLE === 'retro';
-const RT_W = RETRO ? 162 : Math.round(W * RS), RT_H = RETRO ? 288 : Math.round(H * RS);
-const rt = new THREE.WebGLRenderTarget(RT_W, RT_H, { type: THREE.HalfFloatType, samples: RETRO ? 0 : 4,
+const EDGES = !!CFG.edges;
+const RT_W = RETRO ? 162 : EDGES ? W : Math.round(W * RS), RT_H = RETRO ? 288 : EDGES ? H : Math.round(H * RS);
+const rt = new THREE.WebGLRenderTarget(RT_W, RT_H, { type: THREE.HalfFloatType, samples: RETRO || EDGES ? 0 : 4,
   minFilter: RETRO ? THREE.NearestFilter : THREE.LinearFilter, magFilter: RETRO ? THREE.NearestFilter : THREE.LinearFilter });
+if (EDGES) rt.depthTexture = new THREE.DepthTexture(RT_W, RT_H, THREE.FloatType);
 
 // ---------- postproceso ----------
 const post = new THREE.ShaderMaterial({
   uniforms: {
     tDiffuse: { value: rt.texture }, uTime: { value: 0 }, uFade: { value: 0 }, uFlash: { value: 0 }, uAberr: { value: 0 },
     uGrain: { value: 0.05 }, uVig: { value: 1 }, uDesat: { value: 0.3 }, uTint: { value: new THREE.Vector3(1, 1, 1) },
-    uExposure: { value: 1 }, uRes: { value: new THREE.Vector2(W, H) }, uScratch: { value: 0 }, uMode: { value: CFG.mode }, uLow: { value: new THREE.Vector2(RT_W, RT_H) },
+    uExposure: { value: 1 }, uRes: { value: new THREE.Vector2(W, H) }, uScratch: { value: 0 }, uMode: { value: CFG.mode }, uLow: { value: new THREE.Vector2(RT_W, RT_H) }, tDepth: { value: rt.depthTexture }, uNear: { value: 0.02 }, uFar: { value: 200 }, uEdges: { value: EDGES ? 1 : 0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
   fragmentShader: `
     precision highp float;
-    uniform sampler2D tDiffuse; uniform float uTime, uFade, uFlash, uAberr, uGrain, uVig, uDesat, uExposure, uScratch; uniform int uMode; uniform vec2 uLow;
+    uniform sampler2D tDiffuse; uniform float uTime, uFade, uFlash, uAberr, uGrain, uVig, uDesat, uExposure, uScratch; uniform int uMode; uniform vec2 uLow; uniform sampler2D tDepth; uniform float uNear, uFar, uEdges;
     uniform vec3 uTint; uniform vec2 uRes; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     float bayer2(vec2 a){ a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
     float bayer4(vec2 a){ return bayer2(0.5 * a) * 0.25 + bayer2(a); }
+    float linD(vec2 p){ float z = texture2D(tDepth, p).x; return (uNear * uFar) / (uFar - z * (uFar - uNear)); }
+    float edgeAt(vec2 p, float px){
+      vec2 e = px / uLow; float c = linD(p);
+      float s = linD(p + vec2(e.x, 0.)) + linD(p - vec2(e.x, 0.)) + linD(p + vec2(0., e.y)) + linD(p - vec2(0., e.y));
+      float s2 = linD(p + e) + linD(p - e) + linD(p + vec2(e.x, -e.y)) + linD(p - vec2(e.x, -e.y));
+      return smoothstep(0.04, 0.12, max(abs(s - 4.0 * c), abs(s2 - 4.0 * c)) / c);
+    }
+    float lumEdge(vec2 p, float px){
+      vec2 e = px / uLow; vec3 w = vec3(0.299, 0.587, 0.114);
+      float a = dot(texture2D(tDiffuse, p + vec2(e.x, 0.)).rgb, w) - dot(texture2D(tDiffuse, p - vec2(e.x, 0.)).rgb, w);
+      float b = dot(texture2D(tDiffuse, p + vec2(0., e.y)).rgb, w) - dot(texture2D(tDiffuse, p - vec2(0., e.y)).rgb, w);
+      return length(vec2(a, b));
+    }
+    float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+    float fbm(vec2 p){ float v = 0., a = 0.5; for (int i = 0; i < 5; i++) { v += a * vnoise(p); p *= 2.03; a *= 0.5; } return v; }
     vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0., 1.); }
     void main(){
-      vec2 uv = vUv; if (uMode == 2) uv = (floor(vUv * uLow) + 0.5) / uLow; vec2 d = uv - 0.5;
+      vec2 uv = vUv; if (uMode == 2) uv = (floor(vUv * uLow) + 0.5) / uLow;
+      if (uMode == 7) uv += (vec2(hash(vec2(floor(uTime * 8.0), 1.0)), hash(vec2(floor(uTime * 8.0), 2.0))) - 0.5) * 0.0016;
+      if (uMode == 6) { vec2 c = vUv - 0.5; uv = 0.5 + c * (1.0 - 0.06 * dot(c, c)); }
+      vec2 d = uv - 0.5;
       float ab = 0.0015 + uAberr * 0.004;
       vec2 off = d * ab * (1.0 + length(d) * 2.0);
       vec3 col;
       col.r = texture2D(tDiffuse, uv + off).r;
       col.g = texture2D(tDiffuse, uv).g;
       col.b = texture2D(tDiffuse, uv - off).b;
+      if (uMode == 7) { vec2 e = 3.0 / uLow; col = (col * 2.0 + texture2D(tDiffuse, uv + vec2(e.x, 0.)).rgb + texture2D(tDiffuse, uv - vec2(e.x, 0.)).rgb
+        + texture2D(tDiffuse, uv + vec2(0., e.y)).rgb + texture2D(tDiffuse, uv - vec2(0., e.y)).rgb) / 6.0; }
       col *= uExposure;
       col = aces(col);
       float l = dot(col, vec3(0.299, 0.587, 0.114));
@@ -47,6 +70,11 @@ const post = new THREE.ShaderMaterial({
         float L = dot(col, vec3(0.299, 0.587, 0.114));
         float m = smoothstep(0.02, 0.06, L);
         col = mix(vec3(0.5, 0.03, 0.02), vec3(1.0, 0.55, 0.18), smoothstep(0.1, 0.7, L)) * m;
+      } else if (uMode == 4) {
+        col = mix(vec3(l), col, 1.35) * vec3(0.92, 0.95, 1.12);
+      } else if (uMode == 6) {
+        float L = pow(clamp(l * 1.6, 0.0, 1.0), 0.75);
+        col = vec3(0.12, 1.0, 0.3) * L + vec3(0.0, 0.03, 0.0);
       } else col *= uTint;
       if (uMode != 1)
       // sombras frías, luces cálidas (split toning suave)
@@ -54,6 +82,30 @@ const post = new THREE.ShaderMaterial({
       float v = smoothstep(0.95, 0.18, length(d * vec2(1.0, 0.72)));
       col *= mix(1.0, v, 0.85 * uVig);
       col = pow(max(col, 0.0), vec3(1.0 / 2.2));
+      float edge = 0.0;
+      if (uEdges > 0.5) edge = max(max(edgeAt(uv, uMode == 7 ? 4.5 : 2.6), edgeAt(uv, uMode == 7 ? 2.0 : 1.2)), uMode == 5 ? smoothstep(0.07, 0.18, lumEdge(uv, 2.0)) : 0.0);
+      if (uMode == 4) col = mix(col, vec3(0.02, 0.01, 0.05), edge);
+      if (uMode == 5) {
+        float L = smoothstep(0.06, 0.62, dot(col, vec3(0.299, 0.587, 0.114)));
+        vec2 q = mat2(0.7071, -0.7071, 0.7071, 0.7071) * (vUv * uRes) / 7.0;
+        float r = sqrt(1.0 - L) * 0.68;
+        float ink = step(length(fract(q) - 0.5), r);
+        if (L > 0.9) ink = 0.0; if (L < 0.1) ink = 1.0;
+        ink = max(ink, edge);
+        col = mix(vec3(0.96, 0.94, 0.89), vec3(0.04), ink);
+      }
+      if (uMode == 6) {
+        col *= 0.82 + 0.18 * sin(vUv.y * uRes.y * 1.4);
+        col *= smoothstep(0.72, 0.38, length((vUv - 0.5) * vec2(1.0, 0.62)));
+      }
+      if (uMode == 7) {
+        float pl = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, pl * vec3(1.1, 0.92, 0.7), 0.5);
+        col = floor(col * 4.0 + 0.5) / 4.0;
+        float pn = fbm(vUv * vec2(9.0, 16.0)) * 0.7 + fbm(vUv * vec2(60.0, 110.0)) * 0.3;
+        col = max(col, vec3(0.08, 0.06, 0.05)) * (0.88 + 0.22 * pn);
+        col = mix(col, vec3(0.1, 0.06, 0.03), edge);
+      }
       if (uMode == 2) {
         vec2 px = floor(vUv * uLow);
         col = floor(col * 4.0 + bayer4(px)) / 4.0;
@@ -159,9 +211,19 @@ function drawSubs(t) {
 
 // ---------- montaje ----------
 let shots = [], env = [];
+const toonPairs = [];
 function shotAt(t) { return shots.find((s) => t >= s.start && t < s.end) || shots[shots.length - 1]; }
 
-function drawLabel() {
+function drawLabel(t) {
+  if (CFG.eyeshine) {
+    ctx.save(); ctx.strokeStyle = 'rgba(200,255,200,0.75)'; ctx.lineWidth = 6;
+    for (const [x, y, sx, sy] of [[70, 250, 1, 1], [W - 70, 250, -1, 1], [70, H - 330, 1, -1], [W - 70, H - 330, -1, -1]]) {
+      ctx.beginPath(); ctx.moveTo(x, y + sy * 80); ctx.lineTo(x, y); ctx.lineTo(x + sx * 80, y); ctx.stroke();
+    }
+    ctx.font = '800 46px Montserrat'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(210,255,210,0.85)'; ctx.fillText('REC', 160, 300);
+    if (Math.floor(t * 1.5) % 2 === 0) { ctx.fillStyle = '#ff3030'; ctx.beginPath(); ctx.arc(125, 300, 16, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
   if (!LABEL) return;
   const txt = `ESTILO ${LABEL} · ${CFG.name}`;
   ctx.save(); ctx.font = '800 40px Montserrat'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -173,12 +235,19 @@ function drawLabel() {
 window.renderFrame = (f) => {
   const tReal = f / FPS;
   // plastilina: animación a 12 fotogramas por segundo (stop-motion)
-  const t = STYLE === 'plastilina' ? Math.floor(tReal * 12) / 12 : tReal;
+  const t = CFG.fps ? Math.floor(tReal * CFG.fps) / CFG.fps : tReal;
   const shot = shotAt(t);
   const p = shot.update(t) || {};
   if (STYLE === 'siluetas') { p.exposure = (p.exposure ?? 1) * 4.0; p.grain = 0.04; }
   if (STYLE === 'retro') { p.exposure = (p.exposure ?? 1) * 1.15; p.grain = 0; p.aberr = 0; p.desat = 0.15; p.tint = [0.95, 1.0, 0.85]; }
   if (STYLE === 'plastilina') { p.exposure = (p.exposure ?? 1) * 1.3; p.grain = 0.015; p.desat = (p.desat ?? 0.3) * 0.2; p.tint = [1.12, 1.0, 0.86]; p.aberr = (p.aberr || 0) * 0.3; }
+  if (STYLE === 'anime') { p.exposure = (p.exposure ?? 1) * 2.4; p.grain = 0.012; p.desat = 0; p.aberr = (p.aberr || 0) * 0.3; }
+  if (STYLE === 'manga') { p.exposure = (p.exposure ?? 1) * 3.0; p.grain = 0.015; p.aberr = 0; p.vig = 0.3; }
+  if (STYLE === 'vision') { p.exposure = (p.exposure ?? 1) * 2.4; p.grain = 0.16; p.desat = 0; p.vig = 0.5; }
+  if (STYLE === 'papel') { p.exposure = (p.exposure ?? 1) * 1.55; p.grain = 0.02; p.desat = (p.desat ?? 0.3) * 0.3; p.tint = [1.1, 1.0, 0.85]; p.aberr = 0; p.vig = 0.7; }
+  if (CFG.eyeshine) for (const fg of FIGURES) fg.eyeM.opacity = Math.max(fg.eyeM.opacity, 0.85);
+  for (const [a, b] of toonPairs) { if (a.emissiveIntensity !== undefined) b.emissiveIntensity = a.emissiveIntensity; b.opacity = a.opacity; }
+  post.uniforms.uNear.value = shot.camera.near; post.uniforms.uFar.value = shot.camera.far;
   renderer.setRenderTarget(rt); renderer.render(shot.scene, shot.camera); renderer.setRenderTarget(null);
   const e = env[Math.min(env.length - 1, f)] || 0;
   let fade = 0;
@@ -189,12 +258,12 @@ window.renderFrame = (f) => {
   U.uTime.value = tReal; U.uFade.value = clamp(fade); U.uFlash.value = p.flash || 0; U.uAberr.value = p.aberr || 0;
   U.uGrain.value = p.grain ?? 0.055; U.uVig.value = p.vig ?? 1; U.uDesat.value = p.desat ?? 0.3;
   U.uExposure.value = (p.exposure ?? 1) * (1 + 0.05 * e) * (1 + 0.03 * noise1(t * 2.3, 77));
-  U.uTint.value.set(...(p.tint || [1, 1, 1])); U.uScratch.value = STYLE === 'maniqui' ? 1 : 0;
+  U.uTint.value.set(...(p.tint || [1, 1, 1])); U.uScratch.value = STYLE === 'maniqui' || STYLE === 'manga' ? 1 : 0;
   renderer.render(postScene, postCam);
   ctx.clearRect(0, 0, W, H);
   ctx.drawImage(glc, 0, 0);
   drawSubs(tReal);
-  drawLabel();
+  drawLabel(tReal);
   return out.toDataURL('image/jpeg', 0.94);
 };
 
@@ -203,12 +272,28 @@ window.renderFrame = (f) => {
   await document.fonts.load('800 40px Montserrat');
   env = await (await fetch('assets/envelope.json')).json();
   shots = buildAllShots();
-  if (STYLE === 'plastilina') {
+  if (STYLE === 'plastilina' || STYLE === 'papel') {
     const warm = new THREE.Color(0xffc890), seen = new Set();
     for (const s of shots) s.scene.traverse((o) => {
       if (o.isLight && !seen.has(o)) { seen.add(o); if (o.color) o.color.lerp(warm, 0.55); if (o.groundColor) o.groundColor.lerp(new THREE.Color(0x3a2010), 0.6); }
       if (o.material && o.material.isMeshStandardMaterial && !seen.has(o.material)) { seen.add(o.material); o.material.roughness = 1; }
       if (s.scene.fog && !seen.has(s.scene.fog)) { seen.add(s.scene.fog); s.scene.fog.color.lerp(new THREE.Color(0x1a1008), 0.7); }
+    });
+  }
+  if (CFG.toon) {
+    const gd = new Uint8Array([60, 140, 255]);
+    const grad = new THREE.DataTexture(gd, 3, 1, THREE.RedFormat); grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+    const cache = new Map();
+    for (const s of shots) s.scene.traverse((o) => {
+      if (!o.isMesh || !o.material || !o.material.isMeshStandardMaterial) return;
+      const m = o.material;
+      if (!cache.has(m)) {
+        const tm = new THREE.MeshToonMaterial({ color: m.color, map: STYLE === 'papel' ? null : m.map, gradientMap: grad, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity,
+          transparent: m.transparent, opacity: m.opacity, side: m.side, alphaMap: m.alphaMap, depthWrite: m.depthWrite, flatShading: m.flatShading });
+        tm.shadowSide = m.shadowSide; tm.colorWrite = m.colorWrite;
+        cache.set(m, tm); toonPairs.push([m, tm]);
+      }
+      o.material = cache.get(m);
     });
   }
   if (RETRO) {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { STYLE } from './style.js';
+import { STYLE, CFG } from './style.js';
+export const FIGURES = [];
 
 // ---------- utilidades ----------
 export function rng(seed) {
@@ -163,8 +164,11 @@ export const M = {
 
 // ---------- figura humana estilizada ----------
 export function makeFigure({ gown = 0xb9b5aa, skin = 0xcbb8a6, hair = 0x100c0a } = {}) {
-  const clay = STYLE === 'plastilina', retro = STYLE === 'retro', sil = STYLE === 'siluetas';
-  if (clay) { gown = gown === 0xb9b5aa ? 0x8fa8cf : 0x5a4a6a; skin = 0xe9b896; hair = hair === 0x100c0a ? 0x3b2015 : 0x8a8580; }
+  const clay = CFG.face === 'clay', retro = CFG.face === 'painted', anime = CFG.face === 'anime', sil = STYLE === 'siluetas';
+  const main = gown === 0xb9b5aa;
+  if (anime) { gown = main ? 0xeae6f2 : 0x3a3448; skin = 0xf2d6c6; hair = main ? 0x16162a : 0x9a96a0; }
+  if (STYLE === 'papel') { gown = main ? 0xe0d2b0 : 0x5a4838; skin = 0xecc8a4; hair = main ? 0x2a1a12 : 0x8a8580; }
+  if (STYLE === 'plastilina') { gown = gown === 0xb9b5aa ? 0x8fa8cf : 0x5a4a6a; skin = 0xe9b896; hair = hair === 0x100c0a ? 0x3b2015 : 0x8a8580; }
   if (retro) { gown = gown === 0xb9b5aa ? 0xcfc8b0 : 0x3a3530; skin = 0xd8c0a8; }
   const mk = (color, rough) => sil ? new THREE.MeshBasicMaterial({ color: 0x000000 }) : M.std({ color, roughness: clay ? 1.0 : rough });
   const gM = mk(gown, 0.95);
@@ -206,6 +210,20 @@ export function makeFigure({ gown = 0xb9b5aa, skin = 0xcbb8a6, hair = 0x100c0a }
     const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 14, Math.PI), M.std({ color: 0x5a2018 })); mouth.position.set(0, -0.066, 0.09); face.add(mouth);
     const nose = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), sM); nose.position.set(0, -0.015, 0.1); face.add(nose);
     eyes.position.z = 0.02;
+  } else if (anime) {
+    head.scale.setScalar(1.12);
+    const white = M.std({ color: 0xffffff, roughness: 0.4 }), black = new THREE.MeshBasicMaterial({ color: 0x050308 });
+    const iris = M.std({ color: STYLE === 'manga' ? 0x2a2a2a : 0x8a1c2a, roughness: 0.3 });
+    for (const s of [-1, 1]) {
+      const w = new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 12), white); w.scale.set(1, 1.3, 0.45); w.position.set(s * 0.04, 0.008, 0.092); face.add(w);
+      const ir = new THREE.Mesh(new THREE.SphereGeometry(0.019, 14, 10), iris); ir.scale.set(0.85, 1.25, 0.4); ir.position.set(s * 0.039, 0.004, 0.101); face.add(ir);
+      const pu = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), black); pu.scale.set(1, 1.3, 0.4); pu.position.set(s * 0.039, 0.004, 0.106); face.add(pu);
+      const hl = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); hl.position.set(s * 0.039 + 0.007, 0.014, 0.109); face.add(hl);
+      const lash = new THREE.Mesh(new THREE.CapsuleGeometry(0.0045, 0.04, 4, 8), black); lash.rotation.z = Math.PI / 2 - s * 0.18; lash.position.set(s * 0.041, 0.04, 0.096); face.add(lash);
+      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.0025, 0.026, 4, 8), black); brow.rotation.z = Math.PI / 2 + s * 0.3; brow.position.set(s * 0.04, 0.062, 0.088); face.add(brow);
+    }
+    const mouth = new THREE.Mesh(new THREE.CapsuleGeometry(0.0025, 0.014, 4, 8), black); mouth.rotation.z = Math.PI / 2; mouth.position.set(0, -0.06, 0.094); face.add(mouth);
+    eyes.position.z = 0.02;
   } else if (retro) {
     const black = new THREE.MeshBasicMaterial({ color: 0x000000 });
     for (const s of [-1, 1]) { const so = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), black); so.scale.set(1, 1.4, 0.4); so.position.set(s * 0.036, 0.012, 0.095); face.add(so); }
@@ -230,7 +248,9 @@ export function makeFigure({ gown = 0xb9b5aa, skin = 0xcbb8a6, hair = 0x100c0a }
   };
   const armL = mkArm(1), armR = mkArm(-1), legL = mkLeg(1), legR = mkLeg(-1);
   root.traverse((o) => { if (o.isMesh && o !== skirt) { o.castShadow = true; } });
-  return { root, hips, spine, neckG, head, eyes, eyeM, armL, armR, legL, legR, skirt };
+  const fig = { root, hips, spine, neckG, head, eyes, eyeM, armL, armR, legL, legR, skirt };
+  FIGURES.push(fig);
+  return fig;
 }
 export function poseSitting(f) {
   f.legL.hp.rotation.x = f.legR.hp.rotation.x = -Math.PI / 2;
