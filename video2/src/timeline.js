@@ -1,20 +1,19 @@
 // Tiempos (en segundos de la narración) sacados de las pausas del audio.
 // [inicio, fin, texto, tipo]
 export const SUBS = [
-  [0.30, 2.24, 'La esquina que no terminaba', 'title'],
-  [3.16, 3.81, 'Esta historia'],
-  [4.67, 5.41, 'no tiene lugar.'],
-  [6.88, 8.71, 'Porque el lugar es el problema.'],
-  [9.63, 11.95, 'Le pasó a un chico que trabajaba hasta tarde.'],
-  [12.10, 14.00, 'Una noche cruzó un pasillo de su oficina,'],
-  [14.69, 15.56, 'uno que había cruzado mil veces.'],
-  [16.40, 17.75, 'Y al girar la esquina...'],
-  [18.92, 20.16, 'la esquina no terminaba.', 'reveal'],
-  [20.70, 21.97, 'Las paredes eran amarillas.'],
-  [22.64, 23.91, 'La alfombra olía a humedad.'],
-  [24.17, 24.75, 'Y las luces zumbaban,'],
-  [25.49, 26.21, 'sin parar,'],
-  [26.38, 27.82, 'como si llevaran años encendidas'],
+  [0.30, 2.24, 'Esta historia no tiene lugar.'],
+  [3.16, 3.81, 'Porque el lugar'],
+  [4.67, 5.41, 'es el problema.'],
+  [6.88, 8.71, 'Le pasó a un chico que trabajaba hasta tarde.'],
+  [9.63, 11.95, 'Una noche cruzó un pasillo de su oficina,'],
+  [12.10, 14.00, 'uno que había cruzado mil veces.'],
+  [14.69, 15.56, 'Y al girar la esquina...'],
+  [16.40, 17.75, 'la esquina no terminaba.', 'reveal'],
+  [18.92, 20.16, 'Las paredes eran amarillas.'],
+  [20.70, 21.97, 'La alfombra olía a humedad.'],
+  [22.64, 23.91, 'Y las luces zumbaban,'],
+  [24.17, 24.75, 'sin parar,'],
+  [25.49, 27.82, 'como si llevaran años encendidas'],
   [28.64, 29.18, 'esperándolo.', 'reveal'],
   [30.48, 31.50, 'Caminó durante horas.'],
   [32.26, 33.25, 'Habitaciones vacías,'],
@@ -49,7 +48,7 @@ export const SUBS = [
 
 // Momentos clave (tiempo de historia)
 export const T = {
-  corner: 18.92,      // la esquina no termina
+  corner: 16.40,      // la esquina no termina
   lightsOn: 28.64,    // "esperándolo": las luces se encienden hacia él
   steps: 40.46,       // empiezan los pasos ajenos
   stop1: 47.39,       // "paraban"
@@ -70,8 +69,8 @@ export const DURATION = 82.0;
 // Tramos en los que el protagonista camina/corre: [inicio, fin, pasos por segundo]
 // (las escenas y el audio usan los mismos datos para que los pasos cuadren)
 export const WALK = {
-  office: [12.0, 18.75, 1.9],
-  carpet: [22.4, 24.1, 1.8],
+  office: [9.4, 16.3, 1.9],
+  carpet: [20.6, 22.5, 1.8],
   hours: [30.2, 35.2, 1.8],
   steps: [40.0, 46.3, 1.7],
   run: [48.5, 51.5, 3.2],

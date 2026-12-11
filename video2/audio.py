@@ -16,10 +16,10 @@ t = np.arange(N) / SR
 
 # Mismos datos que src/timeline.js
 WALK = {
-    'office': (12.0, 18.75, 1.9), 'carpet': (22.4, 24.1, 1.8), 'hours': (30.2, 35.2, 1.8),
+    'office': (9.4, 16.3, 1.9), 'carpet': (20.6, 22.5, 1.8), 'hours': (30.2, 35.2, 1.8),
     'steps': (40.0, 46.3, 1.7), 'run': (48.5, 51.5, 3.2), 'door': (51.5, 55.6, 1.3),
 }
-CORNER, LIGHTS_ON, STOP1, SIGN, OPEN, HIM, EYES, VOICE_AT, SLAM = 18.92, 28.64, 47.39, 56.57, 59.0, 67.31, 70.55, 74.19, 79.55
+CORNER, LIGHTS_ON, STOP1, SIGN, OPEN, HIM, EYES, VOICE_AT, SLAM = 16.40, 28.64, 47.39, 56.57, 59.0, 67.31, 70.55, 74.19, 79.55
 
 
 def decode(path):
@@ -219,8 +219,8 @@ crack = filt(crack, lo=1500, hi=8000) * 6
 buzz += crack * (0.5 + 0.5 * np.sin(2 * np.pi * 0.3 * t))
 blk = 0.0  # nivel 0 en los silencios
 buzz_env = env([
-    (0, 0), (2.9, 0), (3.0, 0.75), (9.35, 0.75), (9.4, 0),
-    (16.4, 0.0), (18.85, 0.3), (CORNER, 1.25), (20.4, 0.85), (24.1, 0.85), (24.15, 1.05), (28.1, 1.05), (28.15, blk),
+    (0, 0.75), (6.55, 0.75), (6.6, 0),
+    (14.4, 0.0), (16.35, 0.3), (CORNER, 1.25), (18.0, 0.85), (22.5, 0.85), (22.55, 1.05), (28.1, 1.05), (28.15, blk),
     (LIGHTS_ON, blk), (29.55, 0.5), (29.6, 1.3), (30.4, 0.85), (38.0, 0.85), (39.95, 1.5), (40.0, 0.7),
     (46.3, 0.7), (STOP1 - 0.02, 0.65), (STOP1, blk), (48.45, blk), (48.5, 1.0), (51.5, 1.0), (51.55, 0.55),
     (60.2, 0.55), (60.27, 0), (SLAM + 0.3, 0), (SLAM + 0.32, 1.1), (80.85, 1.1), (80.86, 0), (81.2, 0), (81.5, 0.12), (82, 0)])
@@ -233,15 +233,15 @@ amb += buzz * buzz_env * flk * 0.085
 # oficina: aire acondicionado, ventiladores y luces frías
 hv = np.cumsum(rng.standard_normal(N)); hv -= np.convolve(hv, np.ones(4800) / 4800, mode='same')
 hv = filt(hv, lo=30, hi=250); hv /= np.abs(hv).max()
-office_env = env([(0, 0), (0.3, 1), (2.95, 1), (3.0, 0), (9.4, 0), (9.45, 1), (18.85, 1), (18.9, 0), (DUR, 0)])
+office_env = env([(0, 0), (6.6, 0), (6.65, 1), (16.35, 1), (16.4, 0), (DUR, 0)])
 amb += hv * office_env * 0.09
 amb += filt(np.sin(2 * np.pi * 120 * t) + 0.4 * np.sin(2 * np.pi * 240 * t), hi=400) * office_env * 0.012
 fan = filt(rng.standard_normal(N), lo=250, hi=1100) * (1 + 0.2 * np.sin(2 * np.pi * 0.4 * t))
-amb += fan / np.abs(fan).max() * env([(0, 0), (9.4, 0), (9.45, 1), (12.0, 1), (12.3, 0), (DUR, 0)]) * 0.03
+amb += fan / np.abs(fan).max() * env([(0, 0), (6.6, 0), (6.65, 1), (9.4, 1), (9.7, 0), (DUR, 0)]) * 0.03
 # dron grave de tensión (sube en los momentos clave)
 dr = (np.sin(2 * np.pi * 41.2 * t) + 0.7 * np.sin(2 * np.pi * 41.7 * t) + 0.35 * np.sin(2 * np.pi * 61.7 * t + 1.0)
       + 0.2 * np.sin(2 * np.pi * 82.4 * t * (1 + 0.002 * np.sin(2 * np.pi * 0.07 * t))))
-drone_env = env([(0, 0), (1.0, 0.8), (16.0, 0.8), (18.9, 1.4), (22, 0.9), (40, 0.9), (44, 1.2), (47.3, 1.4), (STOP1, 0.25),
+drone_env = env([(0, 0.4), (1.0, 0.8), (14.0, 0.8), (16.4, 1.4), (20, 0.9), (40, 0.9), (44, 1.2), (47.3, 1.4), (STOP1, 0.25),
                  (48.45, 0.25), (48.5, 1.5), (51.5, 1.2), (60.2, 1.0), (60.3, 0.7), (66.5, 0.9), (HIM, 1.5), (70, 1.1),
                  (EYES, 1.6), (79.4, 1.7), (80.85, 1.8), (80.86, 0), (DUR, 0)])
 amb += dr * drone_env * 0.05
@@ -258,11 +258,11 @@ amb += np.sin(2 * np.pi * 4186 * t) * env([(0, 0), (STOP1, 0), (STOP1 + 0.2, 1),
 # ---------------- efectos ----------------
 fx = np.zeros(N)
 place(fx, boom(3.0, 48), 0.05, 0.45)                 # golpe grave bajo el título
-place(fx, whoosh(0.5), 2.75, 0.6); place(fx, clunk(), 3.0, 0.5)
-place(fx, whoosh(0.5), 9.15, 0.5)
+place(fx, whoosh(0.5), 2.75, 0.6)
+place(fx, whoosh(0.5), 6.35, 0.5); place(fx, whoosh(0.5), 9.15, 0.5)
 # tecleo en la oficina
-k = 9.7
-while k < 11.9:
+k = 6.9
+while k < 9.2:
     place(fx, filt(noise(0.03), lo=2500, hi=8000) * np.exp(-tl(0.03) * 260), k, 0.25)
     k += 0.07 + rng.random() * 0.16
 # pasos
@@ -285,7 +285,7 @@ for i, s in enumerate(steps_of((WALK['run'][0], WALK['run'][1], WALK['run'][2] *
     place(oth, step('heavy', 0.7 + 0.6 * i / 10), s)
 fx += reverb(oth, 1.4, 0.45, decay=3.5, seed=8)
 # latidos
-for a, b, bpm0, bpm1, g in [(16.4, 18.9, 80, 120, 0.7), (57.9, 60.27, 120, 140, 0.8), (63.85, 67.3, 70, 95, 0.6)]:
+for a, b, bpm0, bpm1, g in [(14.4, 16.4, 80, 120, 0.7), (57.9, 60.27, 120, 140, 0.8), (63.85, 67.3, 70, 95, 0.6)]:
     x = a
     while x < b:
         place(fx, heartbeat(), x, g)
@@ -297,7 +297,7 @@ place(fx, boom(3.5, 60), CORNER, 0.95)
 place(fx, slam() * 0.5, CORNER, 0.6)
 vt = tl(1.8)
 place(fx, np.sin(2 * np.pi * np.cumsum(420 * np.exp(-vt * 1.2) + 90) / SR) * np.exp(-vt * 1.2) * 0.12, CORNER)
-place(fx, whoosh(0.5), 20.35, 0.4); place(fx, whoosh(0.5), 22.15, 0.4); place(fx, whoosh(0.5), 23.85, 0.4)
+place(fx, whoosh(0.5), 18.55, 0.4); place(fx, whoosh(0.5), 20.35, 0.4); place(fx, whoosh(0.5), 22.25, 0.4); place(fx, whoosh(0.5), 25.15, 0.35)
 # apagón y luces que se encienden hacia él
 place(fx, clunk(1.3), 28.15)
 for i in range(12):

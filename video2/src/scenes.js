@@ -481,30 +481,30 @@ function office(O) {
       look(c, v3(0.15, 1.62, lerp(-7.6, -11.2, k)), v3(0.25, 1.45, -20)); setFov(c, 46); handheld(c, t, 0.008);
       return { exposure: 1.45, tint: [0.95, 0.97, 1.05], desat: 0.3, fadeIn: 0.7, fadeOut: 0.12, vig: 1.1 };
     } },
-    { ...base, name: 'oficina', start: 9.4, end: 12.0, update(t) {
+    { ...base, name: 'oficina', start: 6.6, end: 9.4, update(t) {
       common(t); O.sitter.root.visible = true; O.walker.root.visible = false; O.wShadow.visible = false; O.shadowSpot.intensity = 0;
       const s = O.sitter; s.armL.el.rotation.x = -0.9 + 0.08 * Math.max(0, noise1(t * 9, 1)); s.armR.el.rotation.x = -0.9 + 0.08 * Math.max(0, noise1(t * 9.5, 2));
       s.neckG.rotation.x = 0.12; s.head.rotation.y = 0.05 * noise1(t * 0.5, 3);
-      const k = ease(range(t, 9.4, 12.0));
+      const k = ease(range(t, 6.6, 9.4));
       look(c, v3(lerp(4.7, 4.2, k), lerp(1.75, 1.6, k), lerp(2.9, 2.3, k)), v3(2.85, 1.0, 0.55)); setFov(c, 44); handheld(c, t, 0.006);
       return { exposure: 1.6, tint: [0.92, 0.98, 1.1], desat: 0.25, fadeIn: 0.25, fadeOut: 0.15 };
     } },
-    { ...base, name: 'pasilloOficina', start: 12.0, end: 16.2, update(t) {
+    { ...base, name: 'pasilloOficina', start: 9.4, end: 14.4, update(t) {
       common(t); O.sitter.root.visible = false; O.walker.root.visible = true; O.wShadow.visible = true; O.shadowSpot.intensity = 20;
       const w = walkerAt(t);
       look(c, v3(w.x + 0.25, 1.68 + 0.015 * Math.sin(t * PI * 1.9), w.z + 2.4), v3(w.x + 0.1, 1.3, w.z - 6)); setFov(c, 50); handheld(c, t, 0.01);
       return { exposure: 1.55, tint: [0.95, 0.97, 1.05], desat: 0.28, fadeIn: 0.15, fadeOut: 0.1 };
     } },
-    { ...base, name: 'esquina', start: 16.2, end: 18.9, update(t) {
+    { ...base, name: 'esquina', start: 14.4, end: 16.4, update(t) {
       common(t); O.sitter.root.visible = false; O.walker.root.visible = true; O.wShadow.visible = true; O.shadowSpot.intensity = 20;
       const w = walkerAt(t);
-      const pan = smooth(range(t, 17.9, 18.85));
+      const pan = smooth(range(t, 15.5, 16.35));
       const cp = pathAt(Math.min(w.sd - lerp(1.8, 1.0, pan), 8.6)), tp = pathAt(w.sd + 4.5);
       const p = v3(lerp(0.3, -0.65, pan), 1.66, cp.z);
       look(c, p, v3(lerp(0.3, tp.x, pan), 1.45, lerp(cp.z - 6, tp.z, pan))); setFov(c, lerp(52, 50, pan));
-      handheld(c, t, 0.012); shake(c, t, 0.004 * range(t, 17, 18.9), 7);
+      handheld(c, t, 0.012); shake(c, t, 0.004 * range(t, 14.8, 16.4), 7);
       const hb = Math.max(pulse(t % 0.8, 0, 9), 0);
-      return { exposure: 1.55 + 0.25 * pan, tint: [1.0 + 0.08 * pan, 0.97, 1.0 - 0.12 * pan], desat: 0.25, fadeIn: 0.1, aberr: 0.6 * range(t, 17.0, 18.9) + hb * 0.3 * range(t, 16.4, 18.9), vig: 1.2 };
+      return { exposure: 1.55 + 0.25 * pan, tint: [1.0 + 0.08 * pan, 0.97, 1.0 - 0.12 * pan], desat: 0.25, fadeIn: 0.1, aberr: 0.6 * range(t, 14.8, 16.4) + hb * 0.3 * range(t, 14.4, 16.4), vig: 1.2 };
     } },
   ];
 }
@@ -526,59 +526,59 @@ function maze(Y) {
     Y.apply(th, c, { level: (i, p, t, lv) => (p.corr && Math.abs(p.z + 46.5) < 1 ? 1.2 * (t > 0.5 ? clamp(flicker(t * 2, 5, 1.5), 0.2, 1.2) : 1) : p.corr && p.z < -40 && p.z > -46 ? 0.04 : lv), lightGain: 1.1 });
     return { exposure: 1.35, ...YT, flash: kick * 0.18, aberr: 1.5 + kick * 4 };
   });
-  mk('vista', 3.0, 6.6, 42, (t, c) => {
+  mk('vista', 0, 3.0, 42, (t, c) => {
     hide(); showHero(); standPose(Y.hero); Y.placeFig(Y.hero, Y.heroShadow, 0, -21, PI);
-    const k = ease(range(t, 3.0, 6.6));
+    const k = ease(range(t, 0, 3.0));
     const h = lerp(30, 17, k), a = lerp(0.3, -0.25, k);
     c.up.set(Math.sin(a), 0, -Math.cos(a)); look(c, v3(0, h, -21), v3(0, 0, -21.001));
     Y.apply(t, c, { ceiling: false, fog: 0.012, topLight: 2.2, focus: v3(0, 0, -21), lightGain: 0 });
-    return { exposure: 1.2, ...YT, desat: 0.2, fadeIn: 0.2, fadeOut: 0.15, vig: 1.3 };
+    return { exposure: 1.2, ...YT, desat: 0.2, fadeIn: 0.35, fadeOut: 0.15, vig: 1.3 };
   });
-  mk('lugar', 6.6, 9.4, 70, (t, c) => {
+  mk('lugar', 3.0, 6.6, 70, (t, c) => {
     hide();
-    const k = ease(range(t, 6.6, 9.4));
+    const k = ease(range(t, 3.0, 6.6));
     look(c, v3(-12, 0.75 + 0.2 * k, lerp(-30, -32.5, k)), v3(-12.6, 1.5, -40)); handheld(c, t, 0.01);
     Y.apply(t, c, { lightGain: 1.0 });
     return { exposure: 1.35, ...YT, fadeIn: 0.15, fadeOut: 0.12 };
   });
   // la esquina no termina: efecto vértigo
-  mk('revelacion', 18.9, 20.6, 22, (t, c) => {
+  mk('revelacion', 16.4, 18.8, 22, (t, c) => {
     hide(); showHero(); standPose(Y.hero); Y.placeFig(Y.hero, Y.heroShadow, 0.15, -3.0, PI);
-    Y.hero.head.rotation.y = 0.15 * smooth(range(t, 19.4, 20.4));
-    const k = ease(range(t, 18.92, 20.5));
+    Y.hero.head.rotation.y = 0.15 * smooth(range(t, 17.2, 18.4));
+    const k = ease(range(t, T.corner, 18.6));
     const d = lerp(3.4, 0.95, k), fov = 2 * Math.atan(3.4 * Math.tan((22 * PI / 180) / 2) / d) * 180 / PI;
     look(c, v3(0.32, 1.6, -3.0 + d), v3(0.05, 1.45, -40)); setFov(c, fov);
     const hit = pulse(t, T.corner, 5); shake(c, t, 0.02 * hit, 5);
     Y.apply(t, c, { lightGain: 1.05 });
     return { exposure: 1.4 + 0.6 * hit, ...YT, flash: hit * 0.3, aberr: hit * 4 + 0.5, fadeOut: 0.08 };
   });
-  mk('paredes', 20.6, 22.4, 46, (t, c) => {
+  mk('paredes', 18.8, 20.6, 46, (t, c) => {
     hide(); Y.dust.visible = true; Y.dust.userData.update(t);
-    const k = range(t, 20.6, 22.4);
+    const k = range(t, 18.8, 20.6);
     look(c, v3(0.55, 1.55, lerp(-6.0, -7.6, k)), v3(1.6, 1.25, lerp(-6.9, -8.4, k))); handheld(c, t, 0.006);
     Y.apply(t, c, { lightGain: 1.0 });
     return { exposure: 1.45, ...YT, fadeIn: 0.1 };
   });
-  mk('alfombra', 22.4, 24.1, 60, (t, c) => {
+  mk('alfombra', 20.6, 22.5, 60, (t, c) => {
     hide(); showHero();
     const g = gait(t, WALK.carpet, 0.72);
     const z = -9.0 - g.dist; Y.placeFig(Y.hero, Y.heroShadow, 0.15, z, PI); walkPose(Y.hero, g.phase, 1, 0);
-    look(c, v3(-0.35, 0.16, lerp(-7.2, -8.2, range(t, 22.4, 24.1))), v3(0.2, 0.25, z - 2.5)); handheld(c, t, 0.005);
+    look(c, v3(-0.35, 0.16, lerp(-7.2, -8.2, range(t, 20.6, 22.5))), v3(0.2, 0.25, z - 2.5)); handheld(c, t, 0.005);
     Y.apply(t, c, {});
     return { exposure: 1.5, ...YT, fadeIn: 0.08 };
   });
   // las luces zumban... y se encienden hacia él
-  mk('luces', 24.1, 30.2, 50, (t, c) => {
+  mk('luces', 22.5, 30.2, 50, (t, c) => {
     hide();
-    if (t < 26.3) {
+    if (t < 25.4) {
       Y.dust.visible = true; Y.dust.userData.update(t);
       const a = t * 0.08;
       look(c, v3(0.0, 1.55, -14.2), v3(Math.sin(a) * 0.3, 2.6, -15.9 + Math.cos(a) * 0.2)); setFov(c, 50);
       shake(c, t, 0.0015, 9);
       Y.apply(t, c, { level: (i, p, tt, lv) => (p.corr && Math.abs(p.z + 16.5) < 0.1 ? clamp(flicker(tt * 1.6, 4, 1.5), 0.05, 1.2) : lv) });
-      return { exposure: 1.35, ...YT, fadeIn: 0.1, cut: 26.3 };
+      return { exposure: 1.35, ...YT, fadeIn: 0.1, cut: 25.4 };
     }
-    const k = ease(range(t, 26.3, 30.2));
+    const k = ease(range(t, 25.4, 30.2));
     look(c, v3(0.05, 1.6, -20 - 1.2 * k), v3(0, 1.4, -60)); setFov(c, 50); handheld(c, t, 0.006);
     const blackout = t >= 28.15 && t < T.lightsOn;
     const level = (i, p, tt, lv) => {
@@ -865,6 +865,6 @@ function room(R) {
 
 export function buildAllShots() {
   const O = buildOffice(), Y = buildMaze(), R = buildRoom();
-  const all = [...office(O), ...maze(Y), ...room(R)];
+  const all = [...office(O).filter((x) => x.name !== 'oficinaIntro'), ...maze(Y), ...room(R)];
   return all.sort((a, b) => a.start - b.start);
 }
