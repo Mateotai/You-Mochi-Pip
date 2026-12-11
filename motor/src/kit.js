@@ -1,46 +1,48 @@
+// KIT DE ESCENARIOS Y AYUDAS DE CÁMARA, reutilizable entre historias.
+// Importa desde una historia:  import { buildBedroom, look, shake, ... } from '/motor/src/kit.js';
 import * as THREE from 'three';
 import {
-  rng, clamp, lerp, smooth, ease, range, v3, noise1, flicker,
-  canvasTex, wallpaperTex, woodTex, plasterTex, radialSprite, stripesAlpha, grain, drips,
-  M, makeFigure, walkPose, poseSitting, box, rbox, makeDust,
+  rng, clamp, lerp, smooth, ease, range, v3, vlerp, knockEnv, noise1, flicker,
+  canvasTex, wallpaperTex, woodTex, plasterTex, concreteTex, cardboardTex, radialSprite, cloudTex, stripesAlpha, grain, drips,
+  M, makeFigure, walkPose, poseSitting, poseHoldingBox, box, rbox, makeBulb, makeClock, makePhone, makeDust,
 } from './builders.js';
-import { T, WALK, FPS } from './timeline.js';
+const FPS = 30;
 
-const ASPECT = 1080 / 1920;
-const PI = Math.PI;
-const cam = (fov = 50, near = 0.03, far = 160) => new THREE.PerspectiveCamera(fov, ASPECT, near, far);
+export const ASPECT = 1080 / 1920;
+export const PI = Math.PI;
+export const cam = (fov = 50, near = 0.02, far = 200) => new THREE.PerspectiveCamera(fov, ASPECT, near, far);
 
-// Envolvente de la voz (la rellena main.js) para sincronizar la boca del doble.
+// Envolvente de la voz (0..1 por fotograma; la rellena main.js). Sirve para mover bocas al ritmo de la narración.
 export const VOICE = { env: [] };
-const venv = (t) => VOICE.env[clamp(Math.round(t * FPS), 0, Math.max(0, VOICE.env.length - 1))] || 0;
+export const venv = (t) => VOICE.env[clamp(Math.round(t * FPS), 0, Math.max(0, VOICE.env.length - 1))] || 0;
 
-function plane(w, h, mat, tile = 1.2) {
+export function plane(w, h, mat, tile = 1.2) {
   const g = new THREE.PlaneGeometry(w, h);
   const uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / tile, uv.getY(i) * h / tile);
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m;
 }
-function look(c, p, tg) { c.position.copy(p); c.lookAt(tg); }
-function shake(c, t, amp, seed = 1) {
+export function look(c, p, tg) { c.position.copy(p); c.lookAt(tg); }
+export function shake(c, t, amp, seed = 1) {
   if (amp <= 0) return;
   c.position.x += noise1(t * 40, seed) * amp; c.position.y += noise1(t * 43, seed + 2) * amp;
   c.rotation.z += noise1(t * 37, seed + 4) * amp * 0.6;
 }
-function handheld(c, t, amp = 0.006) {
+export function handheld(c, t, amp = 0.006) {
   c.position.x += noise1(t * 0.7, 31) * amp; c.position.y += noise1(t * 0.6, 37) * amp;
   c.rotation.z += noise1(t * 0.5, 41) * amp * 0.5;
 }
-function setFov(c, f) { if (c.fov !== f) { c.fov = f; c.updateProjectionMatrix(); } }
-const pulse = (t, at, decay = 6) => (t >= at ? Math.exp(-(t - at) * decay) : 0);
+export function setFov(c, f) { if (c.fov !== f) { c.fov = f; c.updateProjectionMatrix(); } }
+export const pulse = (t, at, decay = 6) => (t >= at ? Math.exp(-(t - at) * decay) : 0);
 
 // Paso del protagonista: fase y distancia recorrida en un tramo
-function gait(t, [t0, t1, rate], stride) {
+export function gait(t, [t0, t1, rate], stride) {
   const tt = clamp(t, t0, t1) - t0;
   return { phase: PI * tt * rate, dist: tt * rate * stride, moving: t >= t0 && t < t1 };
 }
 
 // ---------- texturas propias ----------
-function wrapBlots(g, w, h, n, r, col, maxA, minR = 15, maxR = 0.22) {
+export function wrapBlots(g, w, h, n, r, col, maxA, minR = 15, maxR = 0.22) {
   for (let i = 0; i < n; i++) {
     const x = r() * w, y = r() * h, rad = minR + r() * w * maxR, a = 0.06 + r() * maxA;
     for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
@@ -50,7 +52,7 @@ function wrapBlots(g, w, h, n, r, col, maxA, minR = 15, maxR = 0.22) {
     }
   }
 }
-function yellowWallTex(seed = 71) {
+export function yellowWallTex(seed = 71) {
   const r = rng(seed);
   return canvasTex(1024, 512, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#cfb95e'); gr.addColorStop(1, '#b9a24c');
@@ -66,7 +68,7 @@ function yellowWallTex(seed = 71) {
     grain(g, w, h, 20, r);
   });
 }
-function carpetTex(seed = 72, base = '#8c7a3f', dark = '52,40,14', light = '170,150,90') {
+export function carpetTex(seed = 72, base = '#8c7a3f', dark = '52,40,14', light = '170,150,90') {
   const r = rng(seed);
   return canvasTex(512, 512, (g, w, h) => {
     g.fillStyle = base; g.fillRect(0, 0, w, h);
@@ -75,7 +77,7 @@ function carpetTex(seed = 72, base = '#8c7a3f', dark = '52,40,14', light = '170,
     grain(g, w, h, 22, r);
   });
 }
-function ceilTex(seed = 73, base = '#d4c99c', line = '#8c8260') {
+export function ceilTex(seed = 73, base = '#d4c99c', line = '#8c8260') {
   const r = rng(seed);
   return canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = base; g.fillRect(0, 0, w, h);
@@ -85,7 +87,7 @@ function ceilTex(seed = 73, base = '#d4c99c', line = '#8c8260') {
     grain(g, w, h, 16, r);
   });
 }
-function panelTex() {
+export function panelTex() {
   const r = rng(55);
   return canvasTex(128, 256, (g, w, h) => {
     g.fillStyle = '#d9d6cc'; g.fillRect(0, 0, w, h);
@@ -98,7 +100,7 @@ function panelTex() {
     g.strokeStyle = '#8a8578'; g.lineWidth = 6; g.strokeRect(0, 0, w, h);
   });
 }
-function screenTex(seed) {
+export function screenTex(seed) {
   const r = rng(seed);
   return canvasTex(256, 160, (g, w, h) => {
     g.fillStyle = '#9fc4ff'; g.fillRect(0, 0, w, h);
@@ -106,7 +108,7 @@ function screenTex(seed) {
     for (let y = 24; y < h - 8; y += 9) { g.fillStyle = `rgba(30,60,110,${0.35 + r() * 0.4})`; g.fillRect(12, y, 30 + r() * (w - 60), 4); }
   });
 }
-function exitSignTex() {
+export function exitSignTex() {
   return canvasTex(512, 180, (g, w, h) => {
     g.fillStyle = '#0a7a2c'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#d6ffe0'; g.font = '900 120px Montserrat'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -115,7 +117,7 @@ function exitSignTex() {
 }
 
 // Paredes rectas fusionadas en una sola geometría (UV en metros reales)
-function wallGeometry(segs, H, th, US = 5.2) {
+export function wallGeometry(segs, H, th, US = 5.2) {
   const pos = [], nor = [], uv = [], idx = [];
   const quad = (a, b, c, d, n, u0, u1, v0, v1) => {
     const i = pos.length / 3; pos.push(...a, ...b, ...c, ...d);
@@ -144,22 +146,22 @@ function wallGeometry(segs, H, th, US = 5.2) {
   return g;
 }
 
-function makeHero(scene, opts = {}) {
+export function makeHero(scene, opts = {}) {
   const f = makeFigure({ male: true, gown: 0x8e9db4, skin: 0xcbb8a6, hair: 0x1a120c, pants: 0x2b2d33, ...opts });
   scene.add(f.root);
   return f;
 }
-function eyeGlow(fig, size = 0.22, color = 'rgba(255,255,255,1)') {
+export function eyeGlow(fig, size = 0.22, color = 'rgba(255,255,255,1)') {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialSprite(color), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
   s.scale.set(size, size * 0.5, 1); s.position.z = 0.03; fig.eyes.add(s); fig.eyeSprite = s;
   return s;
 }
-function setEyes(fig, a) { fig.eyeM.opacity = a; if (fig.eyeSprite) fig.eyeSprite.material.opacity = a * 0.6; }
-function blobShadow(scene, size = 0.9, op = 0.55) {
+export function setEyes(fig, a) { fig.eyeM.opacity = a; if (fig.eyeSprite) fig.eyeSprite.material.opacity = a * 0.6; }
+export function blobShadow(scene, size = 0.9, op = 0.55) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: radialSprite('rgba(0,0,0,1)', 'rgba(0,0,0,0)'), transparent: true, opacity: op, depthWrite: false }));
   m.rotation.x = -PI / 2; m.position.y = 0.006; m.renderOrder = 1; scene.add(m); return m;
 }
-function standPose(f) {
+export function standPose(f) {
   for (const l of [f.legL, f.legR]) { l.hp.rotation.set(0, 0, 0); l.kn.rotation.set(0, 0, 0); }
   f.armL.sh.rotation.set(0, 0, 0.08); f.armR.sh.rotation.set(0, 0, -0.08); f.armL.el.rotation.set(-0.12, 0, 0); f.armR.el.rotation.set(-0.12, 0, 0);
   f.hips.position.y = 0.92; f.spine.rotation.set(0, 0, 0); f.neckG.rotation.set(0, 0, 0); f.head.rotation.set(0, 0, 0);
@@ -168,7 +170,7 @@ function standPose(f) {
 // =====================================================================
 // LAS SALAS AMARILLAS
 // =====================================================================
-function buildMaze() {
+export function buildMaze() {
   const scene = new THREE.Scene();
   const FOG = new THREE.Color(0x2e2710);
   scene.background = FOG.clone(); scene.fog = new THREE.FogExp2(FOG.clone(), 0.06);
@@ -307,7 +309,7 @@ function buildMaze() {
 // =====================================================================
 // LA OFICINA (de noche) + el pasillo con la esquina
 // =====================================================================
-function buildOffice() {
+export function buildOffice() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x020304); scene.fog = new THREE.FogExp2(0x030406, 0.045);
   const H = 2.7;
@@ -388,7 +390,7 @@ function buildOffice() {
 // =====================================================================
 // EL DORMITORIO
 // =====================================================================
-function buildRoom() {
+export function buildRoom() {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
   scene.fog = new THREE.FogExp2(0x04060c, 0.04);
   const W = 4.4, D = 4.6, H = 2.6;
@@ -447,424 +449,234 @@ function buildRoom() {
   return { scene, sleeper, mouth, blanket, hinge, hero, heroSh, moon, hemi, yLight, finPanelM, finLight, wallM, dust };
 }
 
+export function makeRoom({ w, d, h, wallMat, floorMat, ceilMat, skip = {} }) {
+  const g = new THREE.Group(); const walls = {};
+  const add = (k, mesh) => { walls[k] = mesh; g.add(mesh); };
+  if (!skip.back) { const m = plane(w, h, wallMat); m.position.set(0, h / 2, -d / 2); add('back', m); }
+  if (!skip.front) { const m = plane(w, h, wallMat); m.position.set(0, h / 2, d / 2); m.rotation.y = Math.PI; add('front', m); }
+  if (!skip.left) { const m = plane(d, h, wallMat); m.position.set(-w / 2, h / 2, 0); m.rotation.y = Math.PI / 2; add('left', m); }
+  if (!skip.right) { const m = plane(d, h, wallMat); m.position.set(w / 2, h / 2, 0); m.rotation.y = -Math.PI / 2; add('right', m); }
+  const f = plane(w, d, floorMat); f.rotation.x = -Math.PI / 2; add('floor', f);
+  const c = plane(w, d, ceilMat); c.rotation.x = Math.PI / 2; c.position.y = h; add('ceil', c);
+  return { group: g, walls };
+}
 // =====================================================================
-// PLANOS
+// PASILLO del edificio (intro y vecinos)
 // =====================================================================
-function office(O) {
-  const c = cam(48);
-  const base = { scene: O.scene, camera: c };
-  function common(t) {
-    O.corrPanels.forEach((m, i) => {
-      const f = i === 1 ? clamp(flicker(t * 1.4, 11, 1.4), 0, 1.1) : 1 + 0.03 * noise1(t * 29, i);
-      m.color.setRGB(0.15 + 0.8 * f, 0.15 + 0.85 * f, 0.18 + 0.82 * f); O.corrLights[i].intensity = 5 * f;
-    });
-    const y = 1 + 0.06 * noise1(t * 23, 5) + (noise1(t * 3.1, 9) > 0.6 ? -0.5 : 0);
-    O.yLight.intensity = 14 * y; O.yLight2.intensity = 10 * y;
-    O.yPanels.forEach((m, i) => { const f = i === 2 ? clamp(flicker(t, 31, 1.3), 0, 1.1) : y; m.color.setRGB(f, 0.94 * f, 0.7 * f); });
-  }
-  const pathAt = (sd) => (sd <= 9.0 ? v3(0, 0, -10.0 - sd) : v3(sd - 9.0, 0, -19.0));
-  function walkerAt(t) {
-    const g = gait(t, WALK.office, 0.72);
-    const sd = g.dist + 0.25 * Math.max(0, t - WALK.office[1]);
-    let { x, z } = pathAt(sd);
-    const ry = lerp(PI, PI / 2, smooth((sd - 8.5) / 0.9));
-    if (sd > 8.5 && sd <= 9.0) x = 0.15 * smooth((sd - 8.5) / 0.5);
-    O.walker.root.position.set(x, 0, z); O.walker.root.rotation.y = ry; O.wShadow.position.set(x, 0.006, z);
-    walkPose(O.walker, g.phase, g.moving ? 1 : 0.4, 0);
-    O.shadowSpot.position.set(x, 2.6, z + 0.4); O.shadowSpot.target.position.set(x, 0, z);
-    return { x, z, sd };
-  }
-  return [
-    { ...base, name: 'oficinaIntro', start: 0, end: 3.0, update(t) {
-      common(t); O.sitter.root.visible = false; O.walker.root.visible = false; O.wShadow.visible = false; O.shadowSpot.intensity = 0;
-      const k = ease(range(t, 0, 3.0));
-      look(c, v3(0.15, 1.62, lerp(-7.6, -11.2, k)), v3(0.25, 1.45, -20)); setFov(c, 46); handheld(c, t, 0.008);
-      return { exposure: 1.45, tint: [0.95, 0.97, 1.05], desat: 0.3, fadeIn: 0.7, fadeOut: 0.12, vig: 1.1 };
-    } },
-    { ...base, name: 'oficina', start: 6.6, end: 9.4, update(t) {
-      common(t); O.sitter.root.visible = true; O.walker.root.visible = false; O.wShadow.visible = false; O.shadowSpot.intensity = 0;
-      const s = O.sitter; s.armL.el.rotation.x = -0.9 + 0.08 * Math.max(0, noise1(t * 9, 1)); s.armR.el.rotation.x = -0.9 + 0.08 * Math.max(0, noise1(t * 9.5, 2));
-      s.neckG.rotation.x = 0.12; s.head.rotation.y = 0.05 * noise1(t * 0.5, 3);
-      const k = ease(range(t, 6.6, 9.4));
-      look(c, v3(lerp(4.7, 4.2, k), lerp(1.75, 1.6, k), lerp(2.9, 2.3, k)), v3(2.85, 1.0, 0.55)); setFov(c, 44); handheld(c, t, 0.006);
-      return { exposure: 1.6, tint: [0.92, 0.98, 1.1], desat: 0.25, fadeIn: 0.25, fadeOut: 0.15 };
-    } },
-    { ...base, name: 'pasilloOficina', start: 9.4, end: 14.4, update(t) {
-      common(t); O.sitter.root.visible = false; O.walker.root.visible = true; O.wShadow.visible = true; O.shadowSpot.intensity = 20;
-      const w = walkerAt(t);
-      look(c, v3(w.x + 0.25, 1.68 + 0.015 * Math.sin(t * PI * 1.9), w.z + 2.4), v3(w.x + 0.1, 1.3, w.z - 6)); setFov(c, 50); handheld(c, t, 0.01);
-      return { exposure: 1.55, tint: [0.95, 0.97, 1.05], desat: 0.28, fadeIn: 0.15, fadeOut: 0.1 };
-    } },
-    { ...base, name: 'esquina', start: 14.4, end: 16.4, update(t) {
-      common(t); O.sitter.root.visible = false; O.walker.root.visible = true; O.wShadow.visible = true; O.shadowSpot.intensity = 20;
-      const w = walkerAt(t);
-      const pan = smooth(range(t, 15.5, 16.35));
-      const cp = pathAt(Math.min(w.sd - lerp(1.8, 1.0, pan), 8.6)), tp = pathAt(w.sd + 4.5);
-      const p = v3(lerp(0.3, -0.65, pan), 1.66, cp.z);
-      look(c, p, v3(lerp(0.3, tp.x, pan), 1.45, lerp(cp.z - 6, tp.z, pan))); setFov(c, lerp(52, 50, pan));
-      handheld(c, t, 0.012); shake(c, t, 0.004 * range(t, 14.8, 16.4), 7);
-      const hb = Math.max(pulse(t % 0.8, 0, 9), 0);
-      return { exposure: 1.55 + 0.25 * pan, tint: [1.0 + 0.08 * pan, 0.97, 1.0 - 0.12 * pan], desat: 0.25, fadeIn: 0.1, aberr: 0.6 * range(t, 14.8, 16.4) + hb * 0.3 * range(t, 14.4, 16.4), vig: 1.2 };
-    } },
+export function buildCorridor() {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x010101);
+  scene.fog = new THREE.FogExp2(0x020202, 0.1);
+  const W = 2.2, H = 2.7, Z0 = 2, Z1 = -15;
+  const wallM = M.std({ map: wallpaperTex(21, [1, 1]), color: 0xb8a890 });
+  const floorM = M.std({ map: woodTex(22, [1, 1]), roughness: 0.6 });
+  const ceilM = M.std({ map: plasterTex(23, [1, 1]) });
+  const doorM = M.std({ color: 0x3a2618, roughness: 0.7 });
+  const frameM = M.std({ color: 0x24170e });
+  const L = Z0 - Z1, zc = (Z0 + Z1) / 2;
+  const floor = plane(W, L, floorM); floor.rotation.x = -Math.PI / 2; floor.position.z = zc; scene.add(floor);
+  const ceil = plane(W, L, ceilM); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, zc); scene.add(ceil);
+  const end = plane(W, H, wallM); end.position.set(0, H / 2, Z1); scene.add(end);
+  const back = plane(W, H, wallM); back.position.set(0, H / 2, Z0); back.rotation.y = Math.PI; scene.add(back);
+
+  const doorSpecs = [
+    { s: -1, z: -2.5 }, { s: 1, z: -5.5 }, { s: -1, z: -8.5 }, { s: 1, z: -11.5 },
   ];
+  const doors = [];
+  for (const s of [-1, 1]) {
+    const ds = doorSpecs.filter((d) => d.s === s).map((d) => d.z).sort((a, b) => b - a);
+    let zTop = Z0;
+    const segs = [];
+    for (const dz of ds) { segs.push([zTop, dz + 0.45]); zTop = dz - 0.45; }
+    segs.push([zTop, Z1]);
+    for (const [a, b] of segs) {
+      const len = a - b; const m = plane(len, H, wallM);
+      m.position.set(s * W / 2, H / 2, (a + b) / 2); m.rotation.y = -s * Math.PI / 2; scene.add(m);
+    }
+    for (const dz of ds) {
+      const lin = plane(0.9, H - 2.1, wallM); lin.position.set(s * W / 2, 2.1 + (H - 2.1) / 2, dz); lin.rotation.y = -s * Math.PI / 2; scene.add(lin);
+      // marco
+      const fx = s * (W / 2 - 0.02);
+      const f1 = box(0.06, 2.16, 0.08, frameM); f1.position.set(fx, 1.08, dz + 0.48); scene.add(f1);
+      const f2 = f1.clone(); f2.position.z = dz - 0.48; scene.add(f2);
+      const f3 = box(0.06, 0.08, 1.04, frameM); f3.position.set(fx, 2.14, dz); scene.add(f3);
+      // habitación vecina, oscura
+      const roomM = M.std({ color: 0x2b2520, side: THREE.BackSide });
+      const room = new THREE.Mesh(new THREE.BoxGeometry(2.0, H, 2.0), roomM); room.position.set(s * (W / 2 + 1.0), H / 2, dz); room.receiveShadow = true; scene.add(room);
+      const warm = new THREE.PointLight(0xff9a50, 0, 4, 2); warm.position.set(s * (W / 2 + 1.4), 1.9, dz - 0.4); scene.add(warm);
+      // hoja de la puerta
+      const pivot = new THREE.Group(); pivot.position.set(s * W / 2, 0, dz + 0.45); scene.add(pivot);
+      const leaf = box(0.05, 2.08, 0.88, doorM); leaf.position.set(s * 0.025, 1.04, -0.44); pivot.add(leaf);
+      for (const py of [0.55, 1.45]) { const pn = box(0.02, 0.6, 0.6, frameM); pn.position.set(-s * 0.02, py, -0.44); pivot.add(pn); }
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), M.std({ color: 0x8a7040, metalness: 0.8, roughness: 0.35 }));
+      knob.position.set(-s * 0.05, 1.0, -0.8); pivot.add(knob);
+      // vecino asomado
+      const fig = makeFigure({ gown: 0x2a2724, skin: 0xb9a798, hair: s < 0 ? 0x6e6a64 : 0x1a1512 });
+      fig.root.position.set(s * (W / 2 + 0.6), 0, dz - 0.42);
+      fig.root.rotation.y = s < 0 ? Math.PI / 2 : -Math.PI / 2;
+      fig.root.visible = false; scene.add(fig.root);
+      doors.push({ s, z: dz, pivot, warm, fig });
+    }
+  }
+  const bulbs = [];
+  for (const bz of [-1.5, -7.5, -13]) {
+    const b = makeBulb(0.55); b.group.position.set(0, H, bz); scene.add(b.group);
+    const l = new THREE.PointLight(0xffc888, 3, 9, 1.6); l.position.set(0, H - 0.65, bz); scene.add(l);
+    bulbs.push({ b, l });
+  }
+  bulbs[0].l.castShadow = true; bulbs[0].l.shadow.mapSize.set(512, 512); bulbs[0].l.shadow.bias = -0.002;
+  scene.add(new THREE.HemisphereLight(0x4a5868, 0x100c08, 0.35));
+  const dust = makeDust(220, 0.025, v3(0, 1.4, -4), v3(2, 2.6, 10), 5, 0xffe0b0, 0.35); scene.add(dust);
+  return { scene, doors, bulbs, dust };
 }
-
-function maze(Y) {
-  const shots = [];
-  const mk = (name, start, end, fov, fn) => { const c = cam(fov); shots.push({ name, start, end, scene: Y.scene, camera: c, update: (t) => fn(t, c) }); };
-  const hide = () => { Y.hero.root.visible = Y.heroShadow.visible = false; Y.other.root.visible = Y.otherShadow.visible = false; Y.handRig.visible = false; Y.dust.visible = false; setEyes(Y.other, 0); };
-  const showHero = () => { Y.hero.root.visible = Y.heroShadow.visible = true; };
-  const showOther = () => { Y.other.root.visible = Y.otherShadow.visible = true; };
-  const YT = { tint: [1.06, 1.0, 0.82], desat: 0.12 };
-
-  // gancho (fuera de la historia): la silueta al fondo del pasillo
-  mk('hook', -20, -19, 40, (th, c) => {
-    hide(); showOther(); standPose(Y.other); Y.placeFig(Y.other, Y.otherShadow, 0.05, -46.4, 0); setEyes(Y.other, 1);
-    const kick = pulse(th, 0.12, 6), push = th >= 0.12 ? 1 - Math.exp(-(th - 0.12) * 4) : 0;
-    look(c, v3(0.1, 1.45, -38.6 - 1.6 * push), v3(0.05, 1.55, -46.4)); setFov(c, 40);
-    shake(c, th, 0.025 * kick, 3);
-    Y.apply(th, c, { level: (i, p, t, lv) => (p.corr && Math.abs(p.z + 46.5) < 1 ? 1.2 * (t > 0.5 ? clamp(flicker(t * 2, 5, 1.5), 0.2, 1.2) : 1) : p.corr && p.z < -40 && p.z > -46 ? 0.04 : lv), lightGain: 1.1 });
-    return { exposure: 1.35, ...YT, flash: kick * 0.18, aberr: 1.5 + kick * 4 };
-  });
-  mk('vista', 0, 3.0, 42, (t, c) => {
-    hide(); showHero(); standPose(Y.hero); Y.placeFig(Y.hero, Y.heroShadow, 0, -21, PI);
-    const k = ease(range(t, 0, 3.0));
-    const h = lerp(30, 17, k), a = lerp(0.3, -0.25, k);
-    c.up.set(Math.sin(a), 0, -Math.cos(a)); look(c, v3(0, h, -21), v3(0, 0, -21.001));
-    Y.apply(t, c, { ceiling: false, fog: 0.012, topLight: 2.2, focus: v3(0, 0, -21), lightGain: 0 });
-    return { exposure: 1.2, ...YT, desat: 0.2, fadeIn: 0.35, fadeOut: 0.15, vig: 1.3 };
-  });
-  mk('lugar', 3.0, 6.6, 70, (t, c) => {
-    hide();
-    const k = ease(range(t, 3.0, 6.6));
-    look(c, v3(-12, 0.75 + 0.2 * k, lerp(-30, -32.5, k)), v3(-12.6, 1.5, -40)); handheld(c, t, 0.01);
-    Y.apply(t, c, { lightGain: 1.0 });
-    return { exposure: 1.35, ...YT, fadeIn: 0.15, fadeOut: 0.12 };
-  });
-  // la esquina no termina: efecto vértigo
-  mk('revelacion', 16.4, 18.8, 22, (t, c) => {
-    hide(); showHero(); standPose(Y.hero); Y.placeFig(Y.hero, Y.heroShadow, 0.15, -3.0, PI);
-    Y.hero.head.rotation.y = 0.15 * smooth(range(t, 17.2, 18.4));
-    const k = ease(range(t, T.corner, 18.6));
-    const d = lerp(3.4, 0.95, k), fov = 2 * Math.atan(3.4 * Math.tan((22 * PI / 180) / 2) / d) * 180 / PI;
-    look(c, v3(0.32, 1.6, -3.0 + d), v3(0.05, 1.45, -40)); setFov(c, fov);
-    const hit = pulse(t, T.corner, 5); shake(c, t, 0.02 * hit, 5);
-    Y.apply(t, c, { lightGain: 1.05 });
-    return { exposure: 1.4 + 0.6 * hit, ...YT, flash: hit * 0.3, aberr: hit * 4 + 0.5, fadeOut: 0.08 };
-  });
-  mk('paredes', 18.8, 20.6, 46, (t, c) => {
-    hide(); Y.dust.visible = true; Y.dust.userData.update(t);
-    const k = range(t, 18.8, 20.6);
-    look(c, v3(0.55, 1.55, lerp(-6.0, -7.6, k)), v3(1.6, 1.25, lerp(-6.9, -8.4, k))); handheld(c, t, 0.006);
-    Y.apply(t, c, { lightGain: 1.0 });
-    return { exposure: 1.45, ...YT, fadeIn: 0.1 };
-  });
-  mk('alfombra', 20.6, 22.5, 60, (t, c) => {
-    hide(); showHero();
-    const g = gait(t, WALK.carpet, 0.72);
-    const z = -9.0 - g.dist; Y.placeFig(Y.hero, Y.heroShadow, 0.15, z, PI); walkPose(Y.hero, g.phase, 1, 0);
-    look(c, v3(-0.35, 0.16, lerp(-7.2, -8.2, range(t, 20.6, 22.5))), v3(0.2, 0.25, z - 2.5)); handheld(c, t, 0.005);
-    Y.apply(t, c, {});
-    return { exposure: 1.5, ...YT, fadeIn: 0.08 };
-  });
-  // las luces zumban... y se encienden hacia él
-  mk('luces', 22.5, 30.2, 50, (t, c) => {
-    hide();
-    if (t < 25.4) {
-      Y.dust.visible = true; Y.dust.userData.update(t);
-      const a = t * 0.08;
-      look(c, v3(0.0, 1.55, -14.2), v3(Math.sin(a) * 0.3, 2.6, -15.9 + Math.cos(a) * 0.2)); setFov(c, 50);
-      shake(c, t, 0.0015, 9);
-      Y.apply(t, c, { level: (i, p, tt, lv) => (p.corr && Math.abs(p.z + 16.5) < 0.1 ? clamp(flicker(tt * 1.6, 4, 1.5), 0.05, 1.2) : lv) });
-      return { exposure: 1.35, ...YT, fadeIn: 0.1, cut: 25.4 };
+// =====================================================================
+// DORMITORIO (golpes, vigilia, armario) + su exterior en el vacío
+// =====================================================================
+export function buildBedroom() {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
+  scene.fog = new THREE.FogExp2(0x05070c, 0.05);
+  const W = 6, D = 6, H = 2.8;
+  const wallM = M.std({ map: wallpaperTex(61, [1, 1]), color: 0xb7b09a });
+  const room = makeRoom({ w: W, d: D, h: H, wallMat: wallM, floorMat: M.std({ map: woodTex(62, [1, 1]), roughness: 0.6 }), ceilMat: M.std({ map: plasterTex(63, [1, 1]) }), skip: { back: true, right: true } });
+  scene.add(room.group);
+  // pared de los golpes (segmentada para poder deformarla)
+  const kg = new THREE.PlaneGeometry(W, H, 96, 48);
+  { const uv = kg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W / 1.2, uv.getY(i) * H / 1.2); }
+  const kWall = new THREE.Mesh(kg, wallM); kWall.position.set(0, H / 2, -D / 2); kWall.receiveShadow = true; scene.add(kWall);
+  const kBase = kg.attributes.position.array.slice();
+  const BULGE = { x: -0.55, y: 1.2 };
+  function bulge(amount) {
+    const a = kg.attributes.position.array;
+    for (let i = 0; i < a.length; i += 3) {
+      const dx = kBase[i] - BULGE.x, dy = kBase[i + 1] - (BULGE.y - H / 2);
+      a[i + 2] = amount * 0.17 * Math.exp(-(dx * dx + dy * dy) / (2 * 0.16 * 0.16));
     }
-    const k = ease(range(t, 25.4, 30.2));
-    look(c, v3(0.05, 1.6, -20 - 1.2 * k), v3(0, 1.4, -60)); setFov(c, 50); handheld(c, t, 0.006);
-    const blackout = t >= 28.15 && t < T.lightsOn;
-    const level = (i, p, tt, lv) => {
-      if (tt < 28.15) return lv;
-      if (!p.corr && Math.abs(p.x) < 7 && p.z < -18 && p.z > -64) {
-        if (blackout) return 0.02;
-        const on = T.lightsOn + 0.95 * clamp((p.z + 64) / 44, 0, 1);
-        return tt < on ? 0.02 : lv * (1 + 0.8 * pulse(tt, on, 10));
-      }
-      if (!p.corr || p.z > -18 || p.z < -64) return lv;
-      if (blackout) return 0.02;
-      const on = T.lightsOn + 0.95 * clamp((p.z + 64) / 44, 0, 1);
-      return tt < on ? 0.02 : 1.0 + 0.9 * pulse(tt, on, 9);
-    };
-    Y.apply(t, c, { level, lightGain: 1.0 });
-    const fl = pulse(t, T.lightsOn + 0.95, 5);
-    shake(c, t, 0.012 * fl, 2);
-    return { exposure: 1.4, ...YT, flash: fl * 0.25, aberr: fl * 3, fadeOut: 0.1 };
-  });
-  // camina durante horas: habitaciones en hilera
-  mk('horas', 30.2, 35.2, 52, (t, c) => {
-    hide(); showHero();
-    const g = gait(t, WALK.hours, 0.72);
-    if (t < 32.2) {
-      const x = 0.6 - g.dist, z = -25.5 + clamp(0.6 - g.dist, 0, 1) * 0;
-      Y.placeFig(Y.hero, Y.heroShadow, x, z, -PI / 2); walkPose(Y.hero, g.phase, 1, 0);
-      look(c, v3(1.2, 1.55, -21.6), v3(-1.6, 1.05, -25.5)); setFov(c, 58); handheld(c, t, 0.006);
-      Y.apply(t, c, {});
-      return { exposure: 1.4, ...YT, fadeIn: 0.12 };
-    }
-    if (t < 33.8) {
-      const x = -1.8 - (g.dist - 2.6);
-      Y.placeFig(Y.hero, Y.heroShadow, x, -25.5, -PI / 2); walkPose(Y.hero, g.phase, 1, 0);
-      look(c, v3(0.9, 1.3, -25.5), v3(-30, 1.25, -25.5)); setFov(c, 38);
-      Y.apply(t, c, { focus: v3(x - 2, 0, -25.5) });
-      return { exposure: 1.45, ...YT };
-    }
-    const x = -14 - (g.dist - 5.0) * 1.0;
-    Y.placeFig(Y.hero, Y.heroShadow, x, -25.5, -PI / 2); walkPose(Y.hero, g.phase, 1, 0);
-    look(c, v3(-19.6, 1.9, -24.6), v3(x + 0.5, 1.0, -25.6)); setFov(c, 62); handheld(c, t, 0.004);
-    Y.apply(t, c, { focus: v3(-17, 0, -25.5) });
-    return { exposure: 1.45, ...YT, fadeOut: 0.1 };
-  });
-  // ni ventanas, ni puertas, solo el zumbido
-  mk('nada', 35.2, 40.0, 50, (t, c) => {
-    hide();
-    if (t < 36.45) {
-      const k = range(t, 35.2, 36.45);
-      look(c, v3(lerp(-8.6, -10.4, k), 1.5, -25.0), v3(lerp(-8.9, -10.7, k), 1.35, -27)); setFov(c, 52);
-      Y.apply(t, c, {});
-      return { exposure: 1.45, ...YT, fadeIn: 0.1 };
-    }
-    if (t < 38.0) {
-      showHero(); standPose(Y.hero); Y.placeFig(Y.hero, Y.heroShadow, 0.55, -45, -PI / 2);
-      Y.hero.head.rotation.y = 0.5 * Math.sin((t - 36.45) * 3.0) * smooth(range(t, 36.6, 37.0));
-      Y.hero.armR.sh.rotation.x = -1.35; Y.hero.armR.el.rotation.x = -0.15;
-      const k = range(t, 36.45, 38.0);
-      look(c, v3(-0.9, 1.6, lerp(-43.2, -43.6, k)), v3(1.4, 1.4, -45.4)); setFov(c, 50); handheld(c, t, 0.006);
-      Y.apply(t, c, {});
-      return { exposure: 1.45, ...YT };
-    }
-    Y.dust.visible = true; Y.dust.userData.update(t * 1.5);
-    const a = (t - 38) * 0.15;
-    look(c, v3(0.15, 1.7, -45.2), v3(Math.sin(a) * 0.2, 2.6, -46.55)); setFov(c, lerp(52, 36, range(t, 38, 40)));
-    const buzz = range(t, 38, 39.6);
-    shake(c, t, 0.004 * buzz, 4);
-    Y.apply(t, c, { level: (i, p, tt, lv) => (p.corr && Math.abs(p.z + 46.5) < 0.1 ? clamp(flicker(tt * 2.2, 8, 1.6), 0.05, 1.3) : lv) });
-    return { exposure: 0.85, ...YT, aberr: buzz * 1.5, fadeOut: 0.06 };
-  });
-  // pasos que no son suyos
-  const heroZ = (t) => {
-    if (t < WALK.steps[1]) return -37 - gait(t, WALK.steps, 0.7).dist;
-    if (t < WALK.run[0]) return -37 - gait(WALK.steps[1], WALK.steps, 0.7).dist;
-    return -37 - gait(WALK.steps[1], WALK.steps, 0.7).dist - gait(t, WALK.run, 1.15).dist;
+    kg.attributes.position.needsUpdate = true; kg.computeVertexNormals();
+  }
+  // pared derecha con hueco de ventana
+  const wz0 = -1.8, wz1 = -0.6, wy0 = 0.95, wy1 = 2.15;
+  const rw = (len, h, zc, yc) => { const m = plane(len, h, wallM); m.position.set(W / 2, yc, zc); m.rotation.y = -Math.PI / 2; m.castShadow = true; scene.add(m); return m; };
+  rw(wz0 + D / 2, H, (-D / 2 + wz0) / 2, H / 2);
+  rw(D / 2 - wz1, H, (wz1 + D / 2) / 2, H / 2);
+  rw(wz1 - wz0, wy0, (wz0 + wz1) / 2, wy0 / 2);
+  rw(wz1 - wz0, H - wy1, (wz0 + wz1) / 2, (H + wy1) / 2);
+  const wf = M.std({ color: 0xd8d2c2 });
+  for (const [w, h, d, y, z] of [[0.12, 0.06, 1.3, wy0, (wz0 + wz1) / 2], [0.12, 0.06, 1.3, wy1, (wz0 + wz1) / 2], [0.12, 1.26, 0.06, (wy0 + wy1) / 2, wz0], [0.12, 1.26, 0.06, (wy0 + wy1) / 2, wz1]]) {
+    const b = box(w, h, d, wf); b.position.set(W / 2 - 0.03, y, z); scene.add(b);
+  }
+  const slatM = M.std({ color: 0xcfc8b4 });
+  for (let i = 0; i < 14; i++) { const s = box(0.03, 0.012, 1.18, slatM); s.position.set(W / 2 - 0.08, wy0 + 0.06 + i * 0.081, (wz0 + wz1) / 2); s.rotation.z = 0.55; scene.add(s); }
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(6, 4), new THREE.MeshBasicMaterial({
+    map: canvasTex(256, 256, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#1a2a4a'); gr.addColorStop(1, '#0a0f1a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#05070b'; const r = rng(64); let x = 0; while (x < w) { const bw = 20 + r() * 50, bh = 60 + r() * 120; g.fillRect(x, h - bh, bw, bh); x += bw; }
+    }),
+  }));
+  sky.position.set(W / 2 + 1.5, 1.6, (wz0 + wz1) / 2); sky.rotation.y = -Math.PI / 2; scene.add(sky);
+  // luz de luna a través de la persiana
+  const moon = new THREE.SpotLight(0x9fb6ff, 70, 20, 0.25, 0.45, 1.2);
+  moon.position.set(7.4, 2.4, 0.55); moon.target.position.set(-1.0, 0.85, -2.9);
+  moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024); moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.01;
+  scene.add(moon, moon.target);
+  // haz volumétrico falso
+  const wc = v3(W / 2, (wy0 + wy1) / 2, (wz0 + wz1) / 2), tgt = v3(-1.0, 0.85, -2.9);
+  const len = wc.distanceTo(tgt);
+  const shaftG = new THREE.BoxGeometry(1.15, 1.15, len); shaftG.translate(0, 0, len / 2);
+  const shaft = new THREE.Mesh(shaftG, new THREE.MeshBasicMaterial({ color: 0x8aa0d8, alphaMap: stripesAlpha(12), transparent: true, opacity: 0.03, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  shaft.position.copy(wc); shaft.lookAt(tgt); scene.add(shaft);
+  const amb = new THREE.HemisphereLight(0x3a4c74, 0x0a0a0c, 0.7); scene.add(amb);
+  const fill = new THREE.PointLight(0x6a7cb0, 3.5, 9, 1.4); fill.position.set(0.6, 2.5, 0.8); scene.add(fill);
+  const wfill = new THREE.SpotLight(0x8094c8, 16, 7, 0.45, 0.7, 1.2); wfill.castShadow = true; wfill.shadow.mapSize.set(512, 512); wfill.position.set(0.2, 2.6, 0.6); wfill.target.position.set(1.95, 1.1, -2.4); scene.add(wfill, wfill.target);
+  // cama
+  const woodD = M.std({ color: 0x2a1a10, roughness: 0.6 });
+  const bed = new THREE.Group(); scene.add(bed);
+  const base = box(2.05, 0.32, 1.55, woodD); base.position.set(-1.98, 0.2, -2.0); bed.add(base);
+  const mat = rbox(1.95, 0.22, 1.45, 0.06, M.std({ color: 0xd8d2c4 })); mat.position.set(-1.98, 0.47, -2.0); bed.add(mat);
+  const hb = box(0.08, 1.05, 1.62, woodD); hb.position.set(-2.96, 0.72, -2.0); bed.add(hb);
+  const pillow = rbox(0.38, 0.13, 0.95, 0.06, M.std({ color: 0xe6e0d4 })); pillow.position.set(-2.66, 0.64, -2.0); bed.add(pillow);
+  const blanketM = M.std({ color: 0x55606e, roughness: 1 });
+  const blanket = rbox(1.5, 0.1, 1.55, 0.05, blanketM); blanket.position.set(-1.66, 0.6, -2.0); bed.add(blanket);
+  const bodyBump = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.1, 6, 12), blanketM); bodyBump.rotation.z = Math.PI / 2; bodyBump.scale.set(1, 1, 0.75); bodyBump.position.set(-1.75, 0.66, -2.05); bodyBump.castShadow = true; bed.add(bodyBump);
+  // cabeza en la almohada (cuando está acostada)
+  const sl = makeFigure(); const sHead = sl.head; sHead.removeFromParent();
+  const sleeperRoot = new THREE.Group(); sleeperRoot.add(sHead); scene.add(sleeperRoot);
+  sHead.position.set(-2.6, 0.77, -2.0); sHead.rotation.set(-Math.PI / 2, Math.PI / 2, 0, 'YXZ');
+  const sleeper = { root: sleeperRoot, head: sHead };
+  // mujer sentada (vigilia)
+  const sitter = makeFigure(); poseSitting(sitter); sitter.root.position.set(-2.52, -0.31, -2.0); sitter.root.rotation.y = Math.PI / 2; scene.add(sitter.root);
+  // mesilla, reloj, móvil, lámpara
+  const ns = box(0.5, 0.58, 0.46, woodD); ns.position.set(-2.72, 0.29, -0.85); scene.add(ns);
+  const drawer = box(0.01, 0.16, 0.36, M.std({ color: 0x1c120b })); drawer.position.set(-2.465, 0.43, -0.85); scene.add(drawer);
+  const clock = makeClock(); clock.group.position.set(-2.8, 0.665, -0.72); clock.group.rotation.y = 0.85; clock.group.rotation.x = -0.12; scene.add(clock.group);
+  const phone = makePhone(); phone.group.position.set(-2.62, 0.585, -0.98); phone.group.rotation.set(-Math.PI / 2, 0, 0.5); scene.add(phone.group);
+  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.25, 12), M.std({ color: 0x3a3028 })); lampBase.position.set(-2.82, 0.705, -1.0); scene.add(lampBase);
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.15, 0.18, 16, 1, true), M.std({ color: 0x8a7a60, side: THREE.DoubleSide })); shade.position.set(-2.82, 0.88, -1.0); scene.add(shade);
+  // cuadro torcido
+  const pf = box(0.55, 0.7, 0.04, woodD); pf.position.set(0.55, 1.7, -2.97); pf.rotation.z = -0.08; scene.add(pf);
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.6), M.std({ map: canvasTex(128, 160, (g, w, h) => { g.fillStyle = '#1f2420'; g.fillRect(0, 0, w, h); g.fillStyle = '#121512'; g.fillRect(0, h * 0.6, w, h); g.fillStyle = '#3a3a30'; g.beginPath(); g.arc(w * 0.7, h * 0.25, 10, 0, 7); g.fill(); g.fillStyle = '#0a0b0a'; g.fillRect(w * 0.45, h * 0.45, 8, 30); }) }));
+  pic.position.set(0.55, 1.7, -2.948); pic.rotation.z = -0.08; scene.add(pic);
+  // armario
+  const wardrobe = new THREE.Group(); scene.add(wardrobe);
+  const AX = 1.95, AW = 1.3, AH = 2.25, AD = 0.6, AZ = -D / 2 + AD; // frente en z=-2.4
+  const inner = M.std({ color: 0x050403, roughness: 1 });
+  const wbM = M.std({ color: 0x6a4a30, roughness: 0.5 });
+  for (const [w, h, d, x, y, z] of [[0.05, AH, AD, AX - AW / 2, AH / 2, AZ - AD / 2], [0.05, AH, AD, AX + AW / 2, AH / 2, AZ - AD / 2], [AW + 0.1, 0.08, AD + 0.04, AX, AH + 0.04, AZ - AD / 2], [AW, 0.1, AD, AX, 0.05, AZ - AD / 2]]) {
+    const b = box(w, h, d, wbM); b.position.set(x, y, z); wardrobe.add(b);
+  }
+  const back = box(AW, AH, 0.02, inner); back.position.set(AX, AH / 2, -D / 2 + 0.02); wardrobe.add(back);
+  const crown = box(AW + 0.2, 0.08, AD + 0.1, wbM); crown.position.set(AX, AH + 0.12, AZ - AD / 2); wardrobe.add(crown);
+  const mkDoor = (side) => {
+    const pv = new THREE.Group(); pv.position.set(AX + side * AW / 2, 0.12, AZ); wardrobe.add(pv);
+    const leaf = box(AW / 2 - 0.01, AH - 0.16, 0.03, wbM); leaf.position.set(-side * (AW / 4), (AH - 0.16) / 2, 0.015); pv.add(leaf);
+    for (const py of [0.5, 1.45]) { const pn = box(AW / 2 - 0.16, 0.75, 0.015, M.std({ color: 0x4a3020 })); pn.position.set(-side * (AW / 4), py, 0.035); pv.add(pn); }
+    const kn = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), M.std({ color: 0x8b7444, metalness: 0.8, roughness: 0.3 })); kn.position.set(-side * (AW / 2 - 0.08), 1.0, 0.05); pv.add(kn);
+    return pv;
   };
-  const otherZ = (t) => {
-    if (t < WALK.run[0]) return heroZ(Math.min(t, WALK.steps[1] + 0.45)) + 10.2 - 0.3 * range(t, WALK.steps[1], WALK.steps[1] + 0.45);
-    const k = range(t, WALK.run[0], WALK.run[1]);
-    return heroZ(t) + lerp(9.9, 2.4, k * k);
+  const doorL = mkDoor(-1), doorR = mkDoor(1);
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: 0 });
+  const eyes = new THREE.Group(); eyes.position.set(AX + 0.16, 1.6, AZ - 0.32); wardrobe.add(eyes);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), eyeM); e.position.x = s * 0.035; eyes.add(e); }
+  const eyeGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialSprite('rgba(255,255,255,1)'), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  eyeGlow.scale.set(0.12, 0.06, 1); eyes.add(eyeGlow);
+  // alfombra
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.5), M.std({ map: canvasTex(256, 180, (g, w, h) => { g.fillStyle = '#4a1f1c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#7a5a3a'; g.lineWidth = 6; g.strokeRect(12, 12, w - 24, h - 24); g.strokeRect(30, 30, w - 60, h - 60); grainless(g, w, h); }) }));
+  rug.rotation.x = -Math.PI / 2; rug.position.set(-0.3, 0.005, -0.6); rug.receiveShadow = true; scene.add(rug);
+  // carcasa exterior (vista desde el vacío)
+  const outM = M.std({ map: plasterTex(65, [1, 1], '#7c776e'), color: 0xffffff });
+  const outB = plane(W + 0.3, H + 0.3, outM); outB.position.set(0, H / 2, -D / 2 - 0.15); outB.rotation.y = Math.PI; scene.add(outB);
+  const outL = plane(D + 0.3, H + 0.3, outM); outL.position.set(-W / 2 - 0.15, H / 2, 0); outL.rotation.y = -Math.PI / 2; scene.add(outL);
+  const outR = plane(D + 0.3, H + 0.3, outM); outR.position.set(W / 2 + 0.15, H / 2, 0); outR.rotation.y = Math.PI / 2; scene.add(outR);
+  const outBot = plane(W + 0.3, D + 0.3, outM); outBot.rotation.x = Math.PI / 2; outBot.position.set(0, -0.15, 0); scene.add(outBot);
+  const outTop = plane(W + 0.3, D + 0.3, outM); outTop.rotation.x = -Math.PI / 2; outTop.position.set(0, H + 0.15, 0); scene.add(outTop);
+  const voidLight = new THREE.DirectionalLight(0xb8c6e8, 0); voidLight.position.set(6, 9, -10); voidLight.target.position.set(0, 1, -3); scene.add(voidLight, voidLight.target);
+  const voidDust = makeDust(400, 0.03, v3(0, 1, -7), v3(14, 10, 10), 66, 0xaab8d8, 0.4); scene.add(voidDust);
+  // polvo dentro (en el haz de luz) y polvo que cae de la pared en cada golpe
+  const dust = makeDust(260, 0.018, v3(0.2, 1.2, -1.6), v3(5, 2.2, 2.6), 67, 0xc8d4ff, 0.45); scene.add(dust);
+  const NB = 90, burstPos = new Float32Array(NB * 3), br = rng(68), bvel = [];
+  for (let i = 0; i < NB; i++) bvel.push([(br() - 0.5) * 0.6, br() * 0.3, 0.1 + br() * 0.5]);
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(burstPos, 3));
+  const burst = new THREE.Points(bg, new THREE.PointsMaterial({ color: 0xd8d0c0, size: 0.012, transparent: true, opacity: 0, depthWrite: false })); burst.frustumCulled = false; scene.add(burst);
+  function updateBurst(t, knocks) {
+    let last = null; for (const k of knocks) if (t >= k) last = k;
+    if (last === null || t - last > 1.6) { burst.material.opacity = 0; return; }
+    const dt = t - last;
+    for (let i = 0; i < NB; i++) {
+      const v = bvel[i];
+      burstPos[i * 3] = BULGE.x + v[0] * dt * 0.9 + (i % 9 - 4) * 0.035;
+      burstPos[i * 3 + 1] = BULGE.y + 0.25 + v[1] * dt - 0.9 * dt * dt;
+      burstPos[i * 3 + 2] = -D / 2 + 0.02 + v[2] * dt * 0.4;
+    }
+    bg.attributes.position.needsUpdate = true; burst.material.opacity = 0.8 * Math.exp(-dt * 1.5);
+  }
+  return {
+    scene, kWall, bulge, BULGE, moon, shaft, amb, sleeper, sitter, bodyBump, clock, phone, doorL, doorR, eyeM, eyeGlow,
+    voidLight, voidDust, dust, updateBurst, wardrobeFront: v3(AX, 1.2, AZ), H, D,
+    setMode(mode) {
+      const inside = mode !== 'void';
+      scene.fog.color.set(inside ? 0x05070c : 0x000000); scene.fog.density = inside ? 0.05 : 0.07;
+      voidLight.intensity = inside ? 0 : 3; fill.visible = inside; wfill.visible = inside; voidDust.visible = !inside; dust.visible = inside;
+      shaft.visible = inside;
+    },
   };
-  mk('pasos', 40.0, 44.0, 50, (t, c) => {
-    hide(); showHero(); showOther();
-    const g = gait(t, WALK.steps, 0.7), z = heroZ(t);
-    Y.placeFig(Y.hero, Y.heroShadow, 0.1, z, PI); walkPose(Y.hero, g.phase, 1, 0);
-    Y.hero.head.rotation.y = -0.9 * smooth(range(t, 41.8, 42.4)) * (1 - smooth(range(t, 43.3, 43.9)));
-    const oz = otherZ(t), og = gait(t, [WALK.steps[0], WALK.steps[1] + 0.45, WALK.steps[2]], 0.7);
-    Y.placeFig(Y.other, Y.otherShadow, -0.1, oz, PI); walkPose(Y.other, og.phase, 1, 0);
-    const reveal = t > 42.55 && t < 43.7;
-    setEyes(Y.other, reveal ? 0.9 : 0);
-    look(c, v3(-0.2, 1.62, z - 2.3), v3(0.1, 1.45, z + 4)); setFov(c, 46); handheld(c, t, 0.01);
-    const level = (i, p, tt, lv) => {
-      if (!p.corr) return lv;
-      if (p.z > oz - 1.5 && p.z < oz + 4) return reveal ? clamp(flicker(tt * 2, 21, 1.6), 0.05, 1.2) * 1.1 : 0.03;
-      return lv;
-    };
-    Y.apply(t, c, { level });
-    const st = pulse(t, 42.64, 4);
-    return { exposure: 1.4, ...YT, aberr: st * 3, flash: st * 0.12, fadeIn: 0.1 };
-  });
-  mk('ritmo', 44.0, 48.5, 46, (t, c) => {
-    hide(); showHero(); showOther();
-    const g = gait(t, WALK.steps, 0.7), z = heroZ(t);
-    Y.placeFig(Y.hero, Y.heroShadow, 0.1, z, PI); walkPose(Y.hero, g.phase, g.moving ? 1 : 0, 0);
-    const oz = otherZ(t), og = gait(t, [WALK.steps[0], WALK.steps[1] + 0.45, WALK.steps[2]], 0.7);
-    Y.placeFig(Y.other, Y.otherShadow, -0.1, oz, PI); walkPose(Y.other, og.phase, og.moving ? 1 : 0, 0);
-    if (t < 46.9) {
-      look(c, v3(0.45, 1.55, z - 2.6), v3(-0.1, 1.4, z + 6)); setFov(c, 44); handheld(c, t, 0.008);
-      setEyes(Y.other, 0.35);
-      Y.apply(t, c, { level: (i, p, tt, lv) => (p.corr && p.z > oz - 1 && p.z < oz + 2 ? 0.5 * lv : lv) });
-      return { exposure: 1.4, ...YT, fadeIn: 0.08 };
-    }
-    // él se para... y el otro también: plano largo sobre su hombro
-    Y.hero.head.rotation.y = -0.7;
-    const k = ease(range(t, 46.9, 48.5));
-    look(c, v3(-0.35, 1.62, z - 0.9 + 0.3 * k), v3(-0.1, 1.55, oz)); setFov(c, lerp(24, 15, k));
-    setEyes(Y.other, smooth(range(t, T.stop1 - 0.05, T.stop1 + 0.15)));
-    const st = pulse(t, T.stop1, 3);
-    Y.apply(t, c, { level: (i, p, tt, lv) => (p.corr && Math.abs(p.z - (oz - 0.5)) < 1.6 ? clamp(flicker(tt * 1.5, 13, 1.3), 0.1, 1.1) : lv) });
-    return { exposure: 1.45, ...YT, aberr: st * 2.5, flash: st * 0.08, fadeOut: 0.05 };
-  });
-  mk('carrera', 48.5, 51.5, 55, (t, c) => {
-    hide(); showHero(); showOther();
-    const g = gait(t, WALK.run, 1.15), z = heroZ(t);
-    Y.placeFig(Y.hero, Y.heroShadow, 0.1 + 0.1 * Math.sin(g.phase), z, PI); walkPose(Y.hero, g.phase, 1, 1);
-    const oz = otherZ(t);
-    Y.placeFig(Y.other, Y.otherShadow, -0.15, oz, PI); walkPose(Y.other, g.phase * 1.08 + 1, 1, 1);
-    setEyes(Y.other, 0.9);
-    const corr = t >= 50.14 && t < 50.62;
-    if (corr) {
-      look(c, v3(0.1, 1.5, z + 0.6), v3(-0.15, 1.5, oz)); setFov(c, 62);
-      Y.other.root.position.z = z + 0.6 + 1.3 - 1.0 * range(t, 50.14, 50.62); Y.otherShadow.position.z = Y.other.root.position.z;
-    } else {
-      look(c, v3(0.25, 1.55, z - 2.4), v3(0, 1.35, z + 4)); setFov(c, 58);
-    }
-    shake(c, t, corr ? 0.07 : 0.035, 6);
-    const lv = (i, p, tt, l) => (p.corr ? clamp(flicker(tt * 3, p.seed, 1.8), 0.03, 1.3) : l);
-    Y.apply(t, c, { level: lv });
-    const gl = corr ? 1 : 0.25 + 0.75 * pulse(t, 49.9, 3) + range(t, 51.15, 51.5);
-    return { exposure: 1.4, ...YT, glitch: gl, aberr: 2 + gl * 3, flash: corr ? 0.15 : 0, fadeIn: 0.05 };
-  });
-  // la puerta de SALIDA
-  mk('puerta', 51.5, 57.9, 45, (t, c) => {
-    hide(); Y.hinge.rotation.y = 0; Y.lever.rotation.z = 0;
-    const sf = t > T.sign - 0.3 ? clamp(flicker(t * 2.2, 3, 1.3), 0.15, 1.2) : 1;
-    Y.signM.color.setScalar(sf); Y.signGlow.material.opacity = 0.7 * sf; Y.signLight.intensity = 2.5 * sf;
-    if (t < 55.9) {
-      showHero(); const g = gait(t, WALK.door, 0.62), z = -88.2 - g.dist;
-      Y.placeFig(Y.hero, Y.heroShadow, 0.05, z, PI); walkPose(Y.hero, g.phase, g.moving ? 0.8 : 0, 0);
-      const k = ease(range(t, 51.5, 55.9));
-      look(c, v3(0.35, 1.62, lerp(-85.6, -88.6, k)), v3(0, 1.45, -99)); setFov(c, lerp(46, 38, k)); handheld(c, t, 0.008);
-      Y.apply(t, c, { level: (i, p, tt, lv) => (p.corr && p.z < -80 && p.z > -91 && p.z < -84 ? 0.04 : lv) });
-      const see = pulse(t, T.door, 3);
-      return { exposure: 1.35, ...YT, aberr: see * 2, fadeIn: 0.1 };
-    }
-    const k = ease(range(t, 55.9, 57.9));
-    look(c, v3(0.05, 2.05, lerp(-97.2, -97.9, k)), v3(0, 2.38, -98.9)); setFov(c, 42); shake(c, t, 0.002, 8);
-    Y.apply(t, c, {});
-    const hit = pulse(t, T.sign, 5);
-    return { exposure: 1.3, ...YT, aberr: hit * 3, flash: hit * 0.1, fadeOut: 0.08 };
-  });
-  mk('manos', 57.9, 60.27, 45, (t, c) => {
-    hide(); Y.handRig.visible = true;
-    const press = smooth(range(t, 58.7, 59.0));
-    Y.lever.rotation.z = 0.55 * press;
-    const open = ease(range(t, T.open, 60.27));
-    Y.hinge.rotation.y = -1.1 * open;
-    const tr = 0.006 * (1 - press * 0.6);
-    const lp = new THREE.Vector3(0.3, 1.0 - 0.05 * press, -98.79);
-    Y.handRig.position.set(lp.x + noise1(t * 30, 1) * tr, lp.y + noise1(t * 33, 2) * tr + 0.015, lp.z + noise1(t * 27, 3) * tr * 0.5);
-    Y.handRig.rotation.set(0.2 + 0.45 * press, -0.5, 0);
-    if (open > 0) { Y.handRig.position.z -= 0.5 * open; Y.handRig.position.x += 0.3 * open; }
-    look(c, v3(lerp(0.95, 0.4, open), 1.36, lerp(-97.65, -97.9, open)), v3(lerp(0.2, -0.15, open), 1.05, -98.9)); setFov(c, lerp(50, 58, open)); handheld(c, t, 0.004);
-    Y.apply(t, c, {});
-    return { exposure: 1.35, ...YT, fadeIn: 0.06, fadeOut: 0.25, aberr: 0.6 };
-  });
-  return shots;
 }
-
-function room(R) {
-  const shots = [];
-  const mk = (name, start, end, fov, fn) => { const c = cam(fov); shots.push({ name, start, end, scene: R.scene, camera: c, update: (t) => fn(t, c) }); };
-  const S = R.sleeper;
-  const lying = (t) => {
-    S.root.rotation.set(-PI / 2, 0, 0); S.root.position.set(0, 0.66, -0.2); S.spine.rotation.set(0, 0, 0); S.neckG.rotation.set(0, 0, 0);
-    for (const l of [S.legL, S.legR]) { l.hp.rotation.set(0, 0, 0); l.kn.rotation.set(0, 0, 0); }
-    S.armL.sh.rotation.set(0, 0, 0.05); S.armR.sh.rotation.set(0, 0, -0.05);
-    S.spine.position.y = 0.004 * Math.sin(t * 1.4); // respiración
-    R.blanket.position.y = 0.68 + 0.006 * Math.sin(t * 1.4); R.blanket.scale.set(1, 1, 1); R.blanket.position.z = -0.85;
-  };
-  const base = (t, extra = {}) => {
-    R.dust.userData.update(t);
-    R.hinge.rotation.y = -1.6; R.finPanelM.color.setScalar(0.12); R.finLight.intensity = 0; R.wallM.color.set(0x9aa6c4);
-    R.hero.root.visible = R.heroSh.visible = false; R.mouth.scale.y = 0.08; setEyes(S, 0); S.head.rotation.set(0, 0, 0);
-    R.yLight.intensity = 12 * (1 + 0.05 * noise1(t * 20, 2));
-    return { exposure: 2.1, tint: [0.9, 0.95, 1.1], desat: 0.22, ...extra };
-  };
-  mk('habitacion', 60.27, 63.85, 52, (t, c) => {
-    lying(t); const p = base(t, { fadeIn: 0.2 });
-    if (t < 62.1) {
-      const k = ease(range(t, 60.27, 62.1));
-      look(c, v3(lerp(1.05, 0.95, k), 1.6, lerp(2.9, 2.0, k)), v3(-0.1, 0.6, -1.3)); handheld(c, t, 0.006);
-      return p;
-    }
-    const k = ease(range(t, 62.1, 63.85));
-    look(c, v3(0.75, 1.42, lerp(0.95, 0.6, k)), v3(0, 0.65, -1.4)); setFov(c, 48); handheld(c, t, 0.005);
-    return p;
-  });
-  mk('durmiendo', 63.85, 67.25, 46, (t, c) => {
-    lying(t); const p = base(t);
-    S.head.rotation.set(0, -0.35, 0);
-    const k = ease(range(t, 63.85, 67.25));
-    look(c, v3(lerp(1.25, 0.7, k), lerp(1.55, 1.3, k), lerp(0.0, -1.2, k)), v3(0, 0.76, -1.85)); handheld(c, t, 0.005);
-    return p;
-  });
-  mk('eraEl', 67.25, 68.75, 40, (t, c) => {
-    lying(t); const p = base(t);
-    S.head.rotation.set(0, -0.35, 0);
-    const hit = pulse(t, T.him, 5);
-    look(c, v3(0.32, 1.5, -1.2), v3(0, 0.76, -1.86)); setFov(c, lerp(44, 30, smooth(range(t, T.him, T.him + 0.2))));
-    shake(c, t, 0.01 * hit, 4);
-    return { ...p, flash: hit * 0.25, aberr: hit * 4, exposure: 1.95 };
-  });
-  mk('ojos', 68.75, 74.05, 34, (t, c) => {
-    lying(t); const p = base(t);
-    const turn = smooth(range(t, 71.4, 73.2));
-    S.head.rotation.set(0, lerp(-0.35, 0.25, turn), 0);
-    const op = smooth(range(t, T.eyes, T.eyes + 0.18));
-    setEyes(S, op);
-    const k = ease(range(t, 68.75, 74.05));
-    look(c, v3(lerp(0.14, 0.24, turn), lerp(1.18, 1.08, k), lerp(-1.55, -1.62, k)), v3(0, 0.79, -1.86)); handheld(c, t, 0.003);
-    const hit = pulse(t, T.eyes, 4);
-    shake(c, t, 0.006 * hit, 3);
-    return { ...p, flash: hit * 0.15, aberr: hit * 3, exposure: 1.9, vig: 1.25 };
-  });
-  mk('voz', 74.05, 79.45, 40, (t, c) => {
-    lying(t); const p = base(t);
-    // sentado en la cama, mirando hacia la puerta
-    S.spine.rotation.x = 1.42; S.neckG.rotation.x = 0.12; R.blanket.scale.set(1, 1, 0.62); R.blanket.position.z = -0.45;
-    S.armL.sh.rotation.set(-1.0, 0, 0.25); S.armR.sh.rotation.set(-1.0, 0, -0.25);
-    setEyes(S, 1);
-    const v = venv(t);
-    R.mouth.scale.y = 0.15 + 1.1 * v;
-    if (t < 76.15 || t >= 78.25) {
-      const close = t >= 78.25;
-      const k = ease(range(t, close ? 78.25 : 74.05, close ? 79.45 : 76.15));
-      S.head.rotation.set(0, 0, 0.12 * Math.sin(t * 0.8));
-      const fp = v3(0, 1.36, -0.98);
-      if (close) look(c, v3(0.06, 1.36, lerp(-0.25, -0.55, k)), fp);
-      else look(c, v3(0.55, 1.55, lerp(1.25, 0.6, k)), fp);
-      setFov(c, close ? 38 : 40); handheld(c, t, 0.004);
-      if (close) shake(c, t, 0.002 + 0.01 * v, 5);
-      return { ...p, exposure: 1.9, tint: [0.98, 0.9, 1.05], aberr: 0.6 + 2.5 * v, vig: 1.3 };
-    }
-    // contraplano: el protagonista en la puerta, a contraluz
-    R.hero.root.visible = R.heroSh.visible = true; standPose(R.hero); R.hero.armL.sh.rotation.x = -0.1;
-    const k = ease(range(t, 76.15, 78.25));
-    look(c, v3(-0.35, 1.48, lerp(-1.7, -1.4, k)), v3(1.05, 1.45, 2.75)); setFov(c, 44); handheld(c, t, 0.004);
-    return { ...p, exposure: 1.8 };
-  });
-  mk('final', 79.45, 82.5, 46, (t, c) => {
-    lying(t); const p = base(t);
-    if (t < 80.3) {
-      S.root.visible = true; S.spine.rotation.x = 1.42; R.blanket.scale.set(1, 1, 0.62); R.blanket.position.z = -0.45; setEyes(S, 1);
-      R.hero.root.visible = R.heroSh.visible = true; standPose(R.hero);
-      const yank = ease(range(t, T.slam - 0.05, T.slam + 0.18));
-      R.hero.root.position.set(1.05, 0, 2.75 + 3.5 * yank); R.hero.spine.rotation.x = 0.5 * yank; R.heroSh.position.z = R.hero.root.position.z;
-      R.hinge.rotation.y = lerp(-1.6, 0, ease(range(t, T.slam + 0.05, T.slam + 0.2)));
-      const on = t > T.slam + 0.3 ? clamp(flicker(t * 3, 9, 1.6), 0, 1.2) : 0;
-      R.finPanelM.color.setRGB(0.12 + on, 0.12 + on * 0.94, 0.1 + on * 0.6); R.finLight.intensity = 14 * on; R.wallM.color.lerpColors(new THREE.Color(0x9aa6c4), new THREE.Color(0xd8c070), Math.min(1, on));
-      look(c, v3(-0.5, 1.45, -1.3), v3(1.0, 1.35, 2.5)); setFov(c, 46);
-      const hit = pulse(t, T.slam + 0.15, 5); shake(c, t, 0.04 * hit, 9);
-      return { ...p, exposure: 1.8 + on * 0.2, flash: hit * 0.4, aberr: hit * 5, tint: [0.95 + on * 0.15, 0.95, 1.1 - on * 0.3] };
-    }
-    // susto final: la cara se abalanza hacia la cámara
-    S.spine.rotation.x = 1.42; R.blanket.scale.set(1, 1, 0.62); R.blanket.position.z = -0.45; setEyes(S, 1); R.mouth.scale.y = 1.6;
-    R.finPanelM.color.setRGB(1, 0.94, 0.6); R.finLight.intensity = 14; R.wallM.color.set(0xd8c070);
-    const k = ease(range(t, 80.3, 80.75));
-    look(c, v3(0, 1.38, lerp(0.6, -0.72, k)), v3(0, 1.36, -0.98)); setFov(c, 50);
-    shake(c, t, 0.03, 11);
-    return { ...p, exposure: 2.0, tint: [1.25, 0.85, 0.8], flash: 0.15 * pulse(t, 80.3, 8), aberr: 5, glitch: 0.6, hardEnd: 80.85 };
-  });
-  return shots;
-}
-
-export function buildAllShots() {
-  const O = buildOffice(), Y = buildMaze(), R = buildRoom();
-  const all = [...office(O).filter((x) => x.name !== 'oficinaIntro'), ...maze(Y), ...room(R)];
-  return all.sort((a, b) => a.start - b.start);
-}
+export function grainless() { }

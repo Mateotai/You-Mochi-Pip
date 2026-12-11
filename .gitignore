@@ -1,0 +1,13 @@
+# Nunca subir la voz del narrador ni los vídeos (contienen su voz)
+historias/*/audio.*
+!historias/*/audio.py
+*.opus
+*.ogg
+*.m4a
+*.mp3
+*.wav
+*.mp4
+# Generado
+node_modules/
+out/
+__pycache__/

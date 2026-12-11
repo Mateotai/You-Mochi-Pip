@@ -1,202 +1,21 @@
-"""Mezcla de audio de "La esquina que no terminaba": narración original + diseño sonoro sintetizado.
-
-Uso: python3 audio.py [gancho_seg]  -> out/mix.wav
-"""
-import subprocess
+"""Diseño sonoro de «La esquina que no terminaba». Uso: python3 historias/02-la-esquina-que-no-terminaba/audio.py"""
+import os
 import sys
-import wave
-import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'motor'))
+from sfx import *  # noqa: F401,F403
 
-HOOK = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0
-SR = 48000
-DUR = 82.0
-N = int(SR * DUR)
-rng = np.random.default_rng(11)
-t = np.arange(N) / SR
+CONF, N, t = setup(__file__)
+DUR = CONF['duracion']
 
-# Mismos datos que src/timeline.js
+# Mismos datos que timeline.js
 WALK = {
     'office': (9.4, 16.3, 1.9), 'carpet': (20.6, 22.5, 1.8), 'hours': (30.2, 35.2, 1.8),
     'steps': (40.0, 46.3, 1.7), 'run': (48.5, 51.5, 3.2), 'door': (51.5, 55.6, 1.3),
 }
 CORNER, LIGHTS_ON, STOP1, SIGN, OPEN, HIM, EYES, VOICE_AT, SLAM = 16.40, 28.64, 47.39, 56.57, 59.0, 67.31, 70.55, 74.19, 79.55
 
-
-def decode(path):
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'],
-                         capture_output=True, check=True).stdout
-    return np.frombuffer(raw, dtype=np.float32).astype(np.float64)
-
-
-def env(points, tt=None):
-    xs, ys = zip(*points)
-    return np.interp(t if tt is None else tt, xs, ys)
-
-
-def filt(x, lo=None, hi=None):
-    X = np.fft.rfft(x)
-    f = np.fft.rfftfreq(len(x), 1 / SR)
-    g = np.ones_like(f)
-    if lo:
-        g *= 1 / np.sqrt(1 + (lo / np.maximum(f, 1e-3)) ** 4)
-    if hi:
-        g *= 1 / np.sqrt(1 + (f / hi) ** 4)
-    return np.fft.irfft(X * g, n=len(x))
-
-
-def reverb(x, secs=1.6, wet=0.35, decay=4.5, seed=3):
-    r = np.random.default_rng(seed)
-    n = int(SR * secs)
-    ir = r.standard_normal(n) * np.exp(-np.arange(n) / SR * decay)
-    ir = filt(ir, lo=150, hi=5000)
-    ir /= np.sqrt((ir ** 2).sum())
-    L = len(x) + n
-    nfft = 1 << (L - 1).bit_length()
-    y = np.fft.irfft(np.fft.rfft(x, nfft) * np.fft.rfft(ir, nfft), nfft)[:len(x)]
-    return x * (1 - wet) + y * wet * 3
-
-
-def place(buf, sig, at, gain=1.0):
-    i = int(at * SR)
-    if i < 0:
-        sig = sig[-i:]; i = 0
-    j = min(len(buf), i + len(sig))
-    if i < len(buf):
-        buf[i:j] += sig[:j - i] * gain
-
-
-def tl(sec):
-    return np.arange(int(SR * sec)) / SR
-
-
-def noise(sec):
-    return rng.standard_normal(int(SR * sec))
-
-
-# ---------------- sonidos ----------------
-def step(kind='carpet', g=1.0):
-    tt = tl(0.35)
-    thump = filt(noise(0.35), hi=220 if kind != 'heavy' else 150) * np.exp(-tt * 28) * 2.2
-    body = np.sin(2 * np.pi * (70 if kind != 'heavy' else 52) * tt) * np.exp(-tt * 26) * 0.6
-    scuff = filt(noise(0.35), lo=700, hi=3500) * np.exp(-tt * 38) * 0.22
-    s = thump + body + scuff
-    if kind == 'hard':
-        s += filt(noise(0.35), lo=2000, hi=7000) * np.exp(-tt * 150) * 0.35
-    if kind == 'run':
-        s = s * 1.4 + filt(noise(0.35), lo=500, hi=2500) * np.exp(-tt * 20) * 0.25
-    return np.tanh(s) * g
-
-
-def clunk(g=1.0):
-    tt = tl(0.6)
-    s = filt(noise(0.6), lo=2000, hi=9000) * np.exp(-tt * 220) * 0.9
-    s += np.sin(2 * np.pi * 95 * tt) * np.exp(-tt * 30) * 0.9
-    s += (np.sin(2 * np.pi * 1230 * tt) + 0.6 * np.sin(2 * np.pi * 1870 * tt)) * np.exp(-tt * 18) * 0.08
-    s += filt(noise(0.6), lo=80, hi=600) * np.exp(-tt * 12) * 0.5
-    return s * g
-
-
-def boom(sec=2.5, f0=55):
-    tt = tl(sec)
-    f = f0 * np.exp(-tt * 0.8) + 26
-    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 1.5) + filt(noise(sec), hi=260) * np.exp(-tt * 3) * 0.7
-
-
-def riser(sec=2.0, f0=200, f1=1400):
-    tt = tl(sec)
-    k = tt / sec
-    tone = np.sin(2 * np.pi * np.cumsum(f0 * (f1 / f0) ** k) / SR) * 0.25
-    return (filt(noise(sec), lo=400, hi=7000) * 0.6 + tone) * k ** 3
-
-
-def whoosh(sec=0.6):
-    tt = tl(sec)
-    e = np.sin(np.pi * tt / sec) ** 2
-    return filt(noise(sec), lo=300, hi=3000) * e * 0.5
-
-
-def sting(sec=2.5, freqs=(466, 494, 523, 988), trem=7):
-    tt = tl(sec)
-    s = sum(np.sign(np.sin(2 * np.pi * f * tt * (1 + 0.003 * np.sin(2 * np.pi * 5 * tt)))) * 0.25 + np.sin(2 * np.pi * f * tt) for f in freqs)
-    s = filt(s, hi=4000)
-    return s * np.minimum(1, tt / 0.02) * np.exp(-tt * 1.4) * (0.75 + 0.25 * np.sin(2 * np.pi * trem * tt)) / len(freqs)
-
-
-def screech(sec=0.6):
-    tt = tl(sec)
-    k = tt / sec
-    n1 = filt(noise(sec), lo=900, hi=2500)
-    n2 = filt(noise(sec), lo=2500, hi=6500)
-    saws = sum(((f * tt * (1 + 0.6 * k)) % 1 - 0.5) for f in (740, 784, 831, 1108))
-    s = n1 * (1 - k) + n2 * k + saws * 0.5
-    return np.tanh(s * 2.5) * np.minimum(1, tt / 0.01) * np.exp(-tt * 1.2)
-
-
-def heartbeat():
-    tt = tl(0.7)
-    beat = lambda d: np.sin(2 * np.pi * 48 * tt) * np.exp(-np.maximum(tt - d, 0) * 18) * (tt >= d)
-    return filt(beat(0) + 0.7 * beat(0.27), hi=160) * 2.0
-
-
-def creak(sec=1.2):
-    tt = tl(sec)
-    rate = 30 + 40 * np.sin(np.pi * tt / sec) + 8 * np.sin(2 * np.pi * 3 * tt)
-    ph = np.cumsum(rate) / SR
-    imp = (np.diff(np.floor(ph), prepend=0) > 0).astype(float) * (0.6 + 0.4 * rng.random(len(tt)))
-    s = sum(filt(imp, lo=f * 0.8, hi=f * 1.25) for f in (420, 950, 1700))
-    return s * np.sin(np.pi * tt / sec) * 3.0
-
-
-def rattle(sec=1.0, rate=14):
-    out = np.zeros(int(SR * sec))
-    tt = tl(0.08)
-    k = 0.0
-    while k < sec:
-        f = 2200 + rng.random() * 1400
-        place_arr = (np.sin(2 * np.pi * f * tt) + 0.5 * np.sin(2 * np.pi * f * 1.47 * tt)) * np.exp(-tt * 70) * (0.4 + 0.6 * rng.random())
-        i = int(k * SR); j = min(len(out), i + len(tt)); out[i:j] += place_arr[:j - i]
-        k += (0.5 + rng.random()) / rate
-    return out * 0.4
-
-
-def slam():
-    tt = tl(2.5)
-    s = filt(noise(2.5), hi=1800) * np.exp(-tt * 14) * 1.4
-    s += np.sin(2 * np.pi * np.cumsum(60 + 50 * np.exp(-tt * 25)) / SR) * np.exp(-tt * 5) * 1.6
-    s += filt(noise(2.5), lo=1500, hi=5000) * np.exp(-tt * 9) * (np.sin(2 * np.pi * 23 * tt) > 0) * 0.15
-    return np.tanh(s * 1.4)
-
-
-def zap(sec=0.25):
-    tt = tl(sec)
-    return np.tanh(np.sin(2 * np.pi * 120 * tt) * 6) * filt(noise(sec), lo=1500) * 0.3 * np.exp(-tt * 12)
-
-
-def steps_of(seg, delay=0.0):
-    t0, t1, rate = seg
-    k, out = 0, []
-    while t0 + (k + 0.5) / rate < t1:
-        out.append(t0 + (k + 0.5) / rate + delay)
-        k += 1
-    return out
-
-
-def pitch_shift(x, factor, grain=2048, hop=512):
-    """Cambio de tono sin cambiar la duración (superposición de granos)."""
-    win = np.hanning(grain)
-    y = np.zeros(len(x) + grain)
-    idx = np.arange(grain) * factor
-    for o in range(0, len(x) - int(grain * factor) - 1, hop):
-        seg = np.interp(o + idx, np.arange(len(x)), x)
-        y[o:o + grain] += seg * win
-    return y[:len(x)] / (win.sum() / hop)
-
-
 # ---------------- narración ----------------
-voice = decode('assets/historia.opus')
-voice = voice / (np.abs(voice).max() + 1e-9) * 0.9
-V = np.zeros(N)
-V[:len(voice)] = voice[:N]
+V = load_voice()
 # "con su propia voz": la cita final se dobla con su propia voz más grave
 i0, i1 = int((VOICE_AT - 0.1) * SR), int(79.6 * SR)
 q = V[i0:i1]
@@ -355,40 +174,19 @@ place(fx, boom(1.2, 35) * 0.3, 80.86, 0.6)
 fx = reverb(fx, 1.6, 0.3)
 amb = reverb(amb, 1.0, 0.15)
 
-# Voz delante: ambiente y efectos más bajos y apartándose cuando hablas (como en el vídeo de los golpes)
-AMB_G, FX_G = 0.3, 0.36
-def movavg(x, n):
-    c = np.cumsum(np.concatenate([np.zeros(n // 2 + 1), x, np.zeros(n // 2)]))
-    return (c[n:] - c[:-n])[:len(x)] / n
-
-
-venv = movavg(np.abs(V), 4800)
-act = np.clip(venv / (np.percentile(venv, 99) * 0.25), 0, 1)
-act = movavg(movavg(act, int(0.15 * SR)), int(0.15 * SR))  # ataque/caída suaves
-mix = V + amb * AMB_G * (1 - 0.6 * act) + fx * FX_G * (1 - 0.45 * act)
-np.save('out/stems_check.npy', np.array([np.sqrt(np.mean(V[act > 0.5] ** 2)), np.sqrt(np.mean(((amb * AMB_G * (1 - 0.6 * act) + fx * FX_G * (1 - 0.45 * act)))[act > 0.5] ** 2))]))
-L = mix + amb * 0.02 * np.sin(2 * np.pi * 0.05 * t)
-R = mix - amb * 0.02 * np.sin(2 * np.pi * 0.05 * t)
-st = np.stack([L, R], 1)
-st = np.tanh(st / (np.percentile(np.abs(st), 99.95) + 1e-9) * 0.9) * 0.95
-
-if HOOK > 0:
-    nh = int(HOOK * SR)
-    th = np.arange(nh) / SR
-    h = np.zeros(nh)
+def gancho(sec):
+    """Gancho: zumbido + relé + impacto grave + chirrido + chispazos."""
+    th = np.arange(int(sec * SR)) / SR
+    h = np.zeros(len(th))
     hb = sum(np.sin(2 * np.pi * 120 * k * th + k) / k ** 0.8 for k in range(1, 14))
     h += filt(np.tanh(hb * 1.6), lo=70, hi=6000) * 0.12
     place(h, clunk(1.2), 0.0)
-    place(h, boom(HOOK + 0.5, 60), 0.12, 0.9)
+    place(h, boom(sec + 0.5, 60), 0.12, 0.9)
     place(h, screech(0.5), 0.12, 0.5)
-    place(h, sting(HOOK, (466, 494, 523, 988)), 0.12, 0.35)
+    place(h, sting(sec, (466, 494, 523, 988)), 0.12, 0.35)
     for c in (0.55, 0.7, 0.95):
         place(h, zap(0.2), c, 0.6)
-    h = reverb(h, 1.2, 0.3)
-    h *= np.clip((HOOK - th) / 0.12, 0, 1)
-    h = np.tanh(h / (np.abs(h).max() + 1e-9) * 1.3) * 0.95
-    st = np.concatenate([np.stack([h, h], 1), st])
-pcm = (st * 32767).astype(np.int16)
-with wave.open('out/mix.wav', 'wb') as w:
-    w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
-print('ok', pcm.shape)
+    return reverb(h, 1.2, 0.3)
+
+
+finish(V, amb, fx, hook=gancho)
