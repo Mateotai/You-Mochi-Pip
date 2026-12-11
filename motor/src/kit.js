@@ -411,7 +411,8 @@ export function buildRoom() {
   const base = box(1.7, 0.36, 2.2, woodD); base.position.set(0, 0.18, -1.2); scene.add(base);
   const mat = rbox(1.62, 0.2, 2.1, 0.06, M.std({ color: 0xd4d0c6 })); mat.position.set(0, 0.45, -1.2); scene.add(mat);
   const hb = box(1.78, 1.05, 0.08, woodD); hb.position.set(0, 0.6, -2.28); scene.add(hb);
-  const pillow = rbox(0.75, 0.13, 0.42, 0.06, M.std({ color: 0xe6e2d8 })); pillow.position.set(0, 0.62, -1.95); scene.add(pillow);
+  const pillowM = M.std({ color: 0xe6e2d8 });
+  const pillow = rbox(0.75, 0.13, 0.42, 0.06, pillowM); pillow.position.set(0, 0.62, -1.95); scene.add(pillow);
   const blanketM = M.std({ color: 0x3f4a5e, roughness: 1 });
   const blanket = rbox(1.66, 0.32, 1.55, 0.08, blanketM); blanket.position.set(0, 0.68, -0.85); blanket.castShadow = true; scene.add(blanket);
   // el doble, acostado boca arriba
@@ -446,7 +447,7 @@ export function buildRoom() {
   const finPanel = new THREE.Mesh(ypg, finPanelM); finPanel.position.set(0, H - 0.005, 0); scene.add(finPanel);
   const finLight = new THREE.PointLight(0xffdf80, 0, 10, 2); finLight.position.set(0, H - 0.3, 0); scene.add(finLight);
   const dust = makeDust(260, 0.016, v3(0, 1.3, -0.8), v3(3.6, 2.2, 3.5), 84, 0xb8c8ff, 0.35); scene.add(dust);
-  return { scene, sleeper, mouth, blanket, hinge, hero, heroSh, moon, hemi, yLight, finPanelM, finLight, wallM, dust };
+  return { scene, sleeper, mouth, blanket, pillow, pillowM, lamp, shade, hinge, hero, heroSh, moon, hemi, yLight, finPanelM, finLight, wallM, dust };
 }
 
 export function makeRoom({ w, d, h, wallMat, floorMat, ceilMat, skip = {} }) {
@@ -680,3 +681,234 @@ export function buildBedroom() {
   };
 }
 export function grainless() { }
+
+// =====================================================================
+// POSES EXTRA
+// =====================================================================
+export function kneelPose(f, plead = 0) {
+  f.skirt.visible = false;
+  f.hips.position.y = 0.52;
+  for (const l of [f.legL, f.legR]) { l.hp.rotation.set(-0.08, 0, 0); l.kn.rotation.set(1.62, 0, 0); }
+  f.spine.rotation.set(0.25 + 0.1 * plead, 0, 0); f.neckG.rotation.set(0.45 - 0.75 * plead, 0, 0); f.head.rotation.set(0, 0, 0);
+  // manos juntas suplicando (plead 0..1) o caídas
+  f.armL.sh.rotation.set(lerp(0.1, -1.05, plead), 0, lerp(0.08, -0.32, plead));
+  f.armR.sh.rotation.set(lerp(0.1, -1.05, plead), 0, lerp(-0.08, 0.32, plead));
+  f.armL.el.rotation.set(lerp(-0.2, -0.95, plead), 0, 0); f.armR.el.rotation.set(lerp(-0.2, -0.95, plead), 0, 0);
+}
+export function seatPose(f, seatY = 0.47) {
+  f.skirt.visible = false;
+  f.hips.position.y = seatY + 0.05;
+  for (const l of [f.legL, f.legR]) { l.hp.rotation.set(-PI / 2, 0, 0); l.kn.rotation.set(PI / 2, 0, 0); }
+  f.spine.rotation.set(0.12, 0, 0); f.neckG.rotation.set(0.1, 0, 0); f.head.rotation.set(0, 0, 0);
+  f.armL.sh.rotation.set(-0.45, 0, 0.12); f.armR.sh.rotation.set(-0.45, 0, -0.12);
+  f.armL.el.rotation.set(-0.9, 0, 0); f.armR.el.rotation.set(-0.9, 0, 0);
+}
+export function addMouth(fig, color = 0x050202) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.028, 16, 10), new THREE.MeshBasicMaterial({ color }));
+  m.position.set(0, -0.058, 0.094); m.scale.set(1.2, 0.08, 0.35); fig.head.add(m); fig.mouth = m;
+  return m;
+}
+// abre la boca (0..1), por ejemplo con venv(t)
+export function setMouth(fig, a) { if (fig.mouth) fig.mouth.scale.y = 0.08 + 0.9 * clamp(a); }
+
+export function tileTex(seed = 91) {
+  const r = rng(seed);
+  return canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#8a8d86'; g.fillRect(0, 0, w, h);
+    const n = 8, s = w / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const b = 138 + r() * 22; g.fillStyle = `rgb(${b},${b + 3},${b - 4})`; g.fillRect(i * s + 2, j * s + 2, s - 4, s - 4); }
+    g.fillStyle = 'rgba(70,70,62,0.8)'; for (let i = 0; i <= n; i++) { g.fillRect(i * s - 1, 0, 3, h); g.fillRect(0, i * s - 1, w, 3); }
+    stains(g, w, h, 40, r, '50,45,28', 0.4); drips(g, w, h, 30, r); grain(g, w, h, 22, r);
+  });
+}
+// marcas de días rayadas en la pared (n = cuántas se ven)
+export function tallyTex(n = 15) {
+  const r = rng(5);
+  return canvasTex(1024, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(25,20,18,0.9)'; g.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const grp = Math.floor(i / 5), k = i % 5, x0 = 40 + grp * 230;
+      g.lineWidth = 7 + r() * 3; g.beginPath();
+      if (k < 4) { const x = x0 + k * 40 + (r() - 0.5) * 8; g.moveTo(x, 50 + r() * 14); g.lineTo(x + (r() - 0.5) * 12, 200 + r() * 14); }
+      else { g.moveTo(x0 - 20, 180); g.lineTo(x0 + 150, 70); }
+      g.stroke();
+    }
+  });
+}
+function stains(g, w, h, n, r, col, maxA) { wrapBlots(g, w, h, n, r, col, maxA, 10, 0.12); }
+
+// =====================================================================
+// LABORATORIO DE AISLAMIENTO: sala del encierro (azulejos, 5 catres, mesa, cámara en la esquina),
+// cristal de observación (z = 0) con la sala de los científicos detrás, puerta de acero (pared izquierda)
+// que da a un pasillo muy iluminado. 5 sujetos (uniforme gris) y 3 científicos (bata blanca).
+// =====================================================================
+export function buildLab() {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
+  scene.fog = new THREE.FogExp2(0x0a0c0c, 0.035);
+  const W = 6, D = 5, H = 2.8;
+  const tileM = M.std({ map: tileTex(), roughness: 0.45, side: THREE.DoubleSide });
+  const floorM = M.std({ map: concreteTex(95, [1, 1]), roughness: 0.7 });
+  const ceilM = M.std({ map: plasterTex(96, [1, 1], '#8a8c88') });
+  // paredes de la sala (sin la del cristal)
+  const add = (m) => { scene.add(m); return m; };
+  const back = add(plane(W, H, tileM)); back.position.set(0, H / 2, -D);
+  const right = add(plane(D, H, tileM)); right.position.set(W / 2, H / 2, -D / 2); right.rotation.y = -PI / 2;
+  // pared izquierda con hueco de puerta (z -2.9 .. -2.0, alto 2.1)
+  const DZ0 = -2.9, DZ1 = -2.0, DH = 2.1;
+  const l1 = add(plane(D + DZ0, H, tileM)); l1.position.set(-W / 2, H / 2, (-D + DZ0) / 2); l1.rotation.y = PI / 2;
+  const l2 = add(plane(-DZ1, H, tileM)); l2.position.set(-W / 2, H / 2, DZ1 / 2); l2.rotation.y = PI / 2;
+  const l3 = add(plane(DZ1 - DZ0, H - DH, tileM)); l3.position.set(-W / 2, DH + (H - DH) / 2, (DZ0 + DZ1) / 2); l3.rotation.y = PI / 2;
+  const fl = add(plane(W, D + 3.2, floorM)); fl.rotation.x = -PI / 2; fl.position.z = -D / 2 + 1.6;
+  const ce = add(plane(W, D + 3.2, ceilM)); ce.rotation.x = PI / 2; ce.position.set(0, H, -D / 2 + 1.6);
+  // pared del cristal (z = 0): hueco x -1.5..1.5, y 0.9..2.1
+  const wallObsM = M.std({ map: tileTex(97), roughness: 0.5, side: THREE.DoubleSide });
+  const wx = 1.5, wy0 = 0.9, wy1 = 2.1;
+  for (const [w, h, x, y] of [[W / 2 - wx, H, -(W / 2 + wx) / 2, H / 2], [W / 2 - wx, H, (W / 2 + wx) / 2, H / 2], [2 * wx, wy0, 0, wy0 / 2], [2 * wx, H - wy1, 0, (H + wy1) / 2]]) {
+    const m = add(plane(w, h, wallObsM)); m.position.set(x, y, 0);
+  }
+  const frameM = M.std({ color: 0x1c1d1e, metalness: 0.6, roughness: 0.4 });
+  for (const [w, h, x, y] of [[2 * wx + 0.1, 0.06, 0, wy0], [2 * wx + 0.1, 0.06, 0, wy1], [0.06, wy1 - wy0, -wx, (wy0 + wy1) / 2], [0.06, wy1 - wy0, wx, (wy0 + wy1) / 2]]) {
+    const b = box(w, h, 0.12, frameM); b.position.set(x, y, 0); scene.add(b);
+  }
+  const glassM = new THREE.MeshStandardMaterial({ color: 0x9fb0b8, transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0.8, depthWrite: false, side: THREE.DoubleSide });
+  const glass = add(new THREE.Mesh(new THREE.PlaneGeometry(2 * wx, wy1 - wy0), glassM)); glass.position.set(0, (wy0 + wy1) / 2, 0);
+  // huellas de manos en el cristal
+  const handsTex = canvasTex(512, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h); const r = rng(33);
+    for (let i = 0; i < 16; i++) {
+      const x = 40 + r() * (w - 80), y = 30 + r() * (h - 60), s = 0.42 + r() * 0.15, a = 0.2 + r() * 0.3;
+      g.save(); g.translate(x, y); g.rotate((r() - 0.5) * 0.8); g.scale(s, s); g.fillStyle = `rgba(235,235,230,${a})`;
+      g.beginPath(); g.ellipse(0, 10, 16, 20, 0, 0, PI * 2); g.fill();
+      for (let k = 0; k < 5; k++) { g.beginPath(); g.ellipse(-16 + k * 8 + (k === 0 ? -6 : 0), -18 - (k === 2 ? 6 : 0) + (k === 0 ? 18 : 0), 3.5, 11, (k - 2) * 0.15 + (k === 0 ? -0.8 : 0), 0, PI * 2); g.fill(); }
+      g.restore();
+    }
+  });
+  const handsM = new THREE.MeshBasicMaterial({ map: handsTex, transparent: true, opacity: 0, depthWrite: false });
+  const hands = add(new THREE.Mesh(new THREE.PlaneGeometry(2 * wx, wy1 - wy0), handsM)); hands.position.set(0, (wy0 + wy1) / 2, 0.004);
+  // vaho en el cristal (cuando susurra)
+  const fogM = new THREE.MeshBasicMaterial({ map: radialSprite('rgba(220,225,230,0.8)'), transparent: true, opacity: 0, depthWrite: false });
+  const breath = add(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.4), fogM)); breath.position.set(0, 1.5, 0.006);
+
+  // sala de observación (z 0..3): oscura, monitores, mesa
+  const obsM = M.std({ color: 0x1a1c1e, roughness: 0.9, side: THREE.DoubleSide });
+  const ob = add(plane(W, H, obsM)); ob.position.set(0, H / 2, 3.2); ob.rotation.y = PI;
+  const ol = add(plane(3.2, H, obsM)); ol.position.set(-W / 2, H / 2, 1.6); ol.rotation.y = PI / 2;
+  const or = add(plane(3.2, H, obsM)); or.position.set(W / 2, H / 2, 1.6); or.rotation.y = -PI / 2;
+  const desk = box(3.4, 0.06, 0.7, M.std({ color: 0x2a2b2c })); desk.position.set(0, 0.76, 0.6); scene.add(desk);
+  const screens = [];
+  for (const x of [-1.2, -0.4, 0.4, 1.2]) {
+    const sm = new THREE.MeshBasicMaterial({ map: screenTex(Math.round(x * 10 + 50)), color: 0x8fa8b0 });
+    const scr = box(0.55, 0.36, 0.03, M.std({ color: 0x111111 })); scr.position.set(x, 1.0, 0.85); scene.add(scr);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.31), sm); face.position.set(x, 1.0, 0.834); face.rotation.y = PI; scene.add(face);
+    screens.push(sm);
+  }
+  const screenLight = new THREE.PointLight(0x7fa6c0, 1.2, 3, 2); screenLight.position.set(0, 1.1, 1.3); scene.add(screenLight);
+
+  // luz de la sala: 2 fluorescentes
+  const tubeG = new THREE.BoxGeometry(1.3, 0.04, 0.22);
+  const tubes = [], tubeLights = [];
+  for (const z of [-1.4, -3.4]) {
+    const tm = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    const tb = new THREE.Mesh(tubeG, tm); tb.position.set(0, H - 0.03, z); scene.add(tb); tubes.push(tm);
+    const l = new THREE.PointLight(0xe8f2ff, 6, 9, 1.6); l.position.set(0, H - 0.35, z); scene.add(l); tubeLights.push(l);
+  }
+  tubeLights[0].castShadow = true; tubeLights[0].shadow.mapSize.set(1024, 1024); tubeLights[0].shadow.bias = -0.002;
+  const hemi = new THREE.HemisphereLight(0x8a9aa0, 0x1a1a18, 0.22); scene.add(hemi);
+
+  // catres contra la pared del fondo
+  const metalM = M.std({ color: 0x4a4f52, metalness: 0.6, roughness: 0.5 });
+  const mattM = M.std({ color: 0x8d8f86, roughness: 1 });
+  for (const x of [-2.4, -1.2, 0, 1.2, 2.4]) {
+    const fr = box(0.8, 0.05, 1.9, metalM); fr.position.set(x, 0.4, -D + 1.0); scene.add(fr);
+    for (const [dx, dz] of [[-0.37, -0.92], [0.37, -0.92], [-0.37, 0.92], [0.37, 0.92]]) { const lg = box(0.04, 0.4, 0.04, metalM); lg.position.set(x + dx, 0.2, -D + 1.0 + dz); scene.add(lg); }
+    const mt = rbox(0.74, 0.1, 1.84, 0.04, mattM); mt.position.set(x, 0.48, -D + 1.0); scene.add(mt);
+  }
+  // mesa y sillas
+  const table = box(1.9, 0.05, 0.95, M.std({ color: 0x6c6a62, roughness: 0.6 })); table.position.set(0, 0.74, -2.1); scene.add(table);
+  for (const [dx, dz] of [[-0.9, -0.42], [0.9, -0.42], [-0.9, 0.42], [0.9, 0.42]]) { const lg = box(0.04, 0.74, 0.04, metalM); lg.position.set(dx, 0.37, -2.1 + dz); scene.add(lg); }
+  const chairs = [];
+  const seats = [[-0.55, -2.85, 0], [0.55, -2.85, 0], [-0.55, -1.35, PI], [0.55, -1.35, PI], [1.25, -2.1, -PI / 2]];
+  for (const [x, z, ry] of seats) {
+    const c = new THREE.Group(); c.position.set(x, 0, z); c.rotation.y = ry; scene.add(c);
+    const st = box(0.44, 0.04, 0.42, metalM); st.position.y = 0.45; c.add(st);
+    const bk = box(0.44, 0.45, 0.03, metalM); bk.position.set(0, 0.7, -0.21); c.add(bk);
+    for (const [dx, dz] of [[-0.2, -0.19], [0.2, -0.19], [-0.2, 0.19], [0.2, 0.19]]) { const lg = box(0.03, 0.45, 0.03, metalM); lg.position.set(dx, 0.225, dz); c.add(lg); }
+    chairs.push(c);
+  }
+  // marcas de días en la pared derecha (se van revelando)
+  const tally = [];
+  for (let n = 0; n <= 15; n++) tally.push(new THREE.MeshBasicMaterial({ map: tallyTex(n), transparent: true, opacity: 0.85, depthWrite: false }));
+  const tallyMesh = add(new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), tally[0])); tallyMesh.position.set(W / 2 - 0.01, 1.55, -2.6); tallyMesh.rotation.y = -PI / 2;
+  const setDays = (n) => { tallyMesh.material = tally[clamp(Math.round(n), 0, 15)]; };
+  // cámara de vigilancia en la esquina (x+, cerca del cristal)
+  const camBody = new THREE.Group(); camBody.position.set(W / 2 - 0.3, H - 0.3, -0.35); scene.add(camBody);
+  const arm = box(0.03, 0.03, 0.25, M.std({ color: 0x8a8a86 })); arm.position.set(0.1, 0.12, 0.05); arm.rotation.y = 0.6; scene.add(arm); arm.position.add(camBody.position);
+  const housing = box(0.11, 0.09, 0.22, M.std({ color: 0xcfcfc8, roughness: 0.4 })); camBody.add(housing);
+  const lensM = new THREE.MeshBasicMaterial({ color: 0x050505 });
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 16), lensM); lens.rotation.x = PI / 2; lens.position.set(0, 0, 0.115); camBody.add(lens);
+  const glint = new THREE.Mesh(new THREE.CircleGeometry(0.012, 12), new THREE.MeshBasicMaterial({ color: 0x5a7090 })); glint.position.set(0.01, 0.01, 0.131); camBody.add(glint);
+  const ledM = new THREE.MeshBasicMaterial({ color: 0xff2020, toneMapped: false });
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), ledM); led.position.set(0.04, 0.03, 0.112); camBody.add(led);
+  camBody.lookAt(v3(-0.8, 0.6, -2.5));
+  const CAMPOS = camBody.position.clone();
+
+  // puerta de acero con ventanuco + pasillo blanco detrás
+  const steelM = M.std({ color: 0x5d6466, metalness: 0.7, roughness: 0.45 });
+  const hinge = new THREE.Group(); hinge.position.set(-W / 2, 0, DZ1); scene.add(hinge);
+  const leaf = box(0.06, DH - 0.02, DZ1 - DZ0 - 0.04, steelM); leaf.position.set(0, DH / 2, -(DZ1 - DZ0) / 2); hinge.add(leaf);
+  const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.32), new THREE.MeshBasicMaterial({ color: 0xf4f8ff, toneMapped: false }));
+  slot.position.set(0.032, 1.55, -(DZ1 - DZ0) / 2); slot.rotation.y = PI / 2; hinge.add(slot);
+  const handle = box(0.05, 0.04, 0.18, metalM); handle.position.set(0.06, 1.0, -(DZ1 - DZ0) + 0.12); hinge.add(handle);
+  const corrM = new THREE.MeshBasicMaterial({ color: 0xeef3ff, toneMapped: false, side: THREE.BackSide });
+  const corr = add(new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.6, 3.2), corrM)); corr.position.set(-W / 2 - 1.1, 1.3, (DZ0 + DZ1) / 2);
+  const doorLight = new THREE.SpotLight(0xf0f6ff, 0, 10, 0.75, 0.5, 1.2); doorLight.position.set(-W / 2 - 0.9, 1.8, (DZ0 + DZ1) / 2); doorLight.target.position.set(1, 0, (DZ0 + DZ1) / 2);
+  doorLight.castShadow = true; doorLight.shadow.mapSize.set(1024, 1024); doorLight.shadow.bias = -0.001; scene.add(doorLight, doorLight.target);
+
+  // personas
+  const looks = [
+    { male: true, gown: 0x6e7468, pants: 0x5d6359, hair: 0x15100c }, { male: false, gown: 0x6e7468, hair: 0x2a1a10 },
+    { male: true, gown: 0x6e7468, pants: 0x5d6359, hair: 0x050505 }, { male: false, gown: 0x6e7468, hair: 0x6a5a4a },
+    { male: true, gown: 0x6e7468, pants: 0x5d6359, hair: 0x3a2a1c },
+  ];
+  const subjects = looks.map((o) => { const f = makeFigure(o); eyeGlow(f, 0.12, 'rgba(255,250,240,1)'); addMouth(f); scene.add(f.root); return f; });
+  const scientists = [0, 1, 2].map((i) => { const f = makeFigure({ male: true, gown: 0xd9d6cc, pants: 0x2d2f33, hair: [0x2a2420, 0x8c8a86, 0x15100c][i] }); scene.add(f.root); f.root.visible = false; return f; });
+  const dust = makeDust(240, 0.014, v3(0, 1.4, -2.4), v3(5.6, 2.6, 4.6), 97, 0xe8f0ff, 0.3); scene.add(dust);
+
+  // luz general (0..1.2) con parpadeo opcional
+  function lights(level = 1, t = 0, flick = 0) {
+    tubes.forEach((m, i) => {
+      const f = level * (flick && i === 1 ? clamp(flicker(t, 7, 1.4), 0, 1.1) : 1);
+      m.color.setScalar(0.08 + 0.92 * clamp(f, 0, 1.2)); tubeLights[i].intensity = 6 * f;
+    });
+  }
+  function reset() {
+    for (const f of [...subjects, ...scientists]) { f.root.visible = false; f.root.rotation.set(0, 0, 0); standPose(f); f.skirt.visible = true; setEyes(f, 0); setMouth(f, 0); }
+    hinge.rotation.y = 0; doorLight.intensity = 0; handsM.opacity = 0; fogM.opacity = 0; setDays(0); lights(1);
+  }
+  return {
+    scene, W, D, H, subjects, scientists, hinge, doorLight, corrM, glass, handsM, fogM, breath, screens, screenLight,
+    tubes, tubeLights, hemi, chairs, seats, setDays, camBody, ledM, CAMPOS, dust, lights, reset, DOOR: v3(-W / 2, 0, (DZ0 + DZ1) / 2),
+  };
+}
+
+// =====================================================================
+// EL VACÍO DE LOS SUEÑOS: negro con niebla, suelo húmedo, filas de siluetas que esperan
+// =====================================================================
+export function buildVoid(n = 23) {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
+  scene.background = new THREE.Color(0x1b2030); scene.fog = new THREE.FogExp2(0x1b2030, 0.11);
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), M.std({ color: 0x0c0d10, roughness: 0.25, metalness: 0.4 })); fl.rotation.x = -PI / 2; fl.receiveShadow = true; scene.add(fl);
+  const top = new THREE.SpotLight(0x8a96b8, 40, 30, 0.5, 0.8, 1.2); top.position.set(0, 9, -4); top.target.position.set(0, 0, -8); scene.add(top, top.target);
+  const hemi = new THREE.HemisphereLight(0x303850, 0x000000, 0.4); scene.add(hemi);
+  const r = rng(61), figs = [];
+  for (let i = 0; i < n; i++) {
+    const f = makeFigure({ shadow: true, male: r() > 0.5 }); eyeGlow(f, 0.14, 'rgba(255,60,40,1)');
+    f.eyeM.color.set(0xff3020);
+    const row = Math.floor(i / 6);
+    f.root.position.set((i % 6 - 2.5) * 1.3 + (r() - 0.5) * 0.6 + (row % 2) * 0.6, 0, -4 - row * 2.4 - r() * 0.8);
+    f.root.rotation.y = (r() - 0.5) * 0.3; standPose(f); f.neckG.rotation.x = (r() - 0.5) * 0.2; f.head.rotation.z = (r() - 0.5) * 0.3;
+    scene.add(f.root); figs.push(f);
+  }
+  const dust = makeDust(300, 0.02, v3(0, 1.5, -6), v3(10, 3, 12), 62, 0x9aa8ff, 0.25); scene.add(dust);
+  return { scene, figs, top, hemi, dust };
+}

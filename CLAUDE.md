@@ -69,7 +69,12 @@ historias/_plantilla/  historia de ejemplo completa para copiar
   "gancho": { "segundos": 1.3, "lineas": ["LÍNEA BLANCA", "LÍNEA ROJA"] },
   "vision_nocturna": [50.2, 57.7] }
 ```
-`duracion` = narración + ~1.5 s de cola para el golpe final. `vision_nocturna` = `null` si no hay tramo.
+`duracion` = narración + ~1.5 s de cola para el golpe final. `vision_nocturna` = `null` si no hay tramo; admite
+varios tramos: `[[20.0, 24.5], [55.6, 68.6]]`.
+
+Con la transcripción del usuario, guárdala tal cual en `texto.txt` (la línea «Título:» se ignora sola).
+Las zonas que alinear.py marca con «REVISAR» suelen ser susurros o frases dichas muy rápido: mira
+`envelope.json` alrededor y ajusta a mano.
 
 ## Estilo del canal (lo que ha funcionado)
 - **Gancho = miniatura** (1.3 s antes de la narración): el plano `'hook'` muestra la amenaza clara
@@ -85,3 +90,6 @@ historias/_plantilla/  historia de ejemplo completa para copiar
 - **Sustos**: ver la lista en RECURSOS.md. Regla de oro: *silencio → susto*. Baja ambiente y luz justo
   antes, y golpea imagen (flash, shake, glitch) y sonido a la vez, en el mismo segundo.
 - Cada plano dura 2–6 s; cortes en las pausas de la voz; nunca un plano estático largo.
+- Encuadre vertical: el ancho visible es ~0.56 del alto. Comprueba las previas: personajes que se salen
+  por los lados, cámaras pegadas a una cabeza (usa la posición real de la cabeza con `getWorldPosition`).
+- Citas de «la criatura»: dóblalas con `pitch_shift` (ver `doubled()` en la historia 03).

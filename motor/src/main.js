@@ -190,7 +190,9 @@ function drawRec(t) {
 
 const HOOK = CONF.gancho?.segundos || 0, HOOKF = Math.round(HOOK * FPS);
 const HOOK_LINES = CONF.gancho?.lineas || [];
-const NV = CONF.vision_nocturna || null;   // [inicio, fin] en segundos de la narración
+// tramos en visión nocturna: [inicio, fin] o varios [[a, b], [c, d]] (segundos de la narración)
+const NVR = !CONF.vision_nocturna ? [] : Array.isArray(CONF.vision_nocturna[0]) ? CONF.vision_nocturna : [CONF.vision_nocturna];
+const nvAt = (t) => NVR.find(([a, b]) => t >= a && t < b) || null;
 const NV_P = { exposure: 2.4, grain: 0.16, vig: 0.5 };
 
 // Texto del gancho: franja central (y = 0.6·alto) para sobrevivir al recorte cuadrado de la miniatura.
@@ -231,7 +233,7 @@ window.renderFrame = (fAll) => {
   if (fAll < HOOKF) return renderHook(fAll);
   const f = fAll - HOOKF;
   const t = f / FPS;
-  const nvNow = CFG.eyeshine || (NV && t >= NV[0] && t < NV[1]);
+  const NV = nvAt(t), nvNow = CFG.eyeshine || !!NV;
   const shot = shotAt(t);
   const p = shot.update(t) || {};
   if (nvNow) {

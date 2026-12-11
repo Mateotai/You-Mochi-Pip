@@ -47,6 +47,13 @@ def setup(story_file, seed=11):
     return CONF, N, t
 
 
+def nv_ranges(nv):
+    """vision_nocturna de historia.json -> lista de tramos [(a, b), ...] (admite [a, b] o [[a, b], ...])."""
+    if not nv:
+        return []
+    return [tuple(r) for r in nv] if isinstance(nv[0], (list, tuple)) else [tuple(nv)]
+
+
 def load_voice():
     voice = decode(os.path.join(HDIR, 'audio.opus'))
     voice = voice / (np.abs(voice).max() + 1e-9) * 0.9

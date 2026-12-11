@@ -8,14 +8,16 @@
 | `buildOffice()` | Oficina de noche: pantallas, fluorescentes, trabajador sentado y caminante, pasillo con esquina hacia luz amarilla | 02 |
 | `buildMaze()` | Salas amarillas infinitas: paneles de luz que zumban/parpadean (`apply()`), protagonista y «el otro», puerta con letrero SALIDA, mano en el picaporte | 02 |
 | `buildRoom()` | Habitación con la cama y el doble durmiente (boca que se mueve con la voz: `mouth` + `venv(t)`), puerta | 02 |
+| `buildLab()` | Laboratorio de aislamiento: sala de azulejos con 5 catres, mesa y sillas (`seats`), cristal de observación con huellas (`handsM`) y vaho (`fogM`), sala de científicos con monitores, puerta de acero (`hinge`, `doorLight`) a un pasillo blanco, cámara de vigilancia (`CAMPOS`, `ledM`), marcas de días en la pared (`setDays(n)`), 5 sujetos (`subjects`, con boca) y 3 científicos (`scientists`); `lights(nivel, t, parpadeo)`, `reset()` | 03 |
+| `buildVoid()` | El vacío de los sueños: niebla azul oscura, suelo mojado y filas de siluetas negras con ojos rojos (`figs`) | 03 |
 | `makeRoom({w,d,h,...})` | Caja de habitación genérica para construir escenarios nuevos | — |
 
 ## Personajes (maniquíes, `builders.js`)
 - `makeFigure({gown, skin, hair, male, pants, shadow})` → `{root, hips, spine, neckG, head, eyes, eyeM, armL, armR, legL, legR}`.
   `male:true` pelo corto + pantalón; `shadow:true` figura negra (la sombra / el otro).
 - `makeHero(scene)` protagonista masculino; `eyeGlow(fig, 0.13)` + `setEyes(fig, 0..1)` ojos que brillan;
-  `blobShadow(scene)` sombra de contacto.
-- Poses: `standPose`, `walkPose(f, fase, amp, run)`, `poseSitting`, `poseHoldingBox`; `gait(t, [t0,t1,pasos/s], zancada)`
+  `blobShadow(scene)` sombra de contacto; `addMouth(fig)` + `setMouth(fig, venv(t))` boca que habla con tu voz.
+- Poses: `kneelPose(f, suplica)` (de rodillas, manos juntas), `seatPose(f)` (sentado en silla/catre), `standPose`, `walkPose(f, fase, amp, run)`, `poseSitting`, `poseHoldingBox`; `gait(t, [t0,t1,pasos/s], zancada)`
   sincroniza la caminata con los pasos del audio (mismos datos en `timeline.js` WALK y `audio.py`).
 - Objetos: `makeBulb`, `makeClock`, `makePhone`, `makeDust`, `box`, `rbox`. Texturas: papel pintado, madera,
   yeso, hormigón, cartón, moqueta, techo de placas, paneles de luz.
@@ -48,4 +50,6 @@ mide la claridad (≥ 12 dB).
 7. **Grabación**: tramo en visión nocturna con REC y siseo; glitch VHS cuando pasa lo imposible.
 8. **La puerta**: `rattle` del picaporte, `creak` al abrir, `slam` al cerrar.
 9. **Voz doblada**: `pitch_shift(V_tramo, 0.8)` mezclado bajo la frase de la criatura.
-10. **Final**: la cara se abalanza a cámara + `screech` + `boom` + negro seco (`hardEnd`) + subtítulo `'big'`.
+10. **La cabeza que gira**: un personaje gira la cabeza de forma imposible hacia la cámara de vigilancia (crujido + visión nocturna); luego todos lo hacen a la vez.
+11. **La cara en la almohada / en la tela**: un relieve con cuencas oscuras que asoma junto al protagonista; pupilas rojas al hablar.
+12. **Final**: la cara se abalanza a cámara + `screech` + `boom` + negro seco (`hardEnd`) + subtítulo `'big'`.

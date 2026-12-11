@@ -26,9 +26,9 @@ place(fx, heartbeat(), 14.6, 0.5)                  # latido en el silencio previ
 place(fx, riser(1.2), SCARE - 1.2, 0.5)            # subida...
 place(fx, screech(1.2), SCARE, 0.7)                # ...y susto final
 place(fx, boom(2.5), SCARE, 0.8)
-if NV:                                             # siseo de cámara en visión nocturna
+for a, b in nv_ranges(NV):                         # siseo de cámara en visión nocturna
     hiss = filt(noise(DUR), lo=3000, hi=12000)
-    fx += hiss / np.abs(hiss).max() * env([(0, 0), (NV[0], 0), (NV[0] + 0.02, 1), (NV[1], 1), (NV[1] + 0.02, 0), (DUR, 0)]) * 0.02
+    fx += hiss / np.abs(hiss).max() * env([(0, 0), (a, 0), (a + 0.02, 1), (b, 1), (b + 0.02, 0), (DUR, 0)]) * 0.02
 fx = reverb(fx, 1.6, 0.35)
 
 
