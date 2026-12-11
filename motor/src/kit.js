@@ -912,3 +912,37 @@ export function buildVoid(n = 23) {
   const dust = makeDust(300, 0.02, v3(0, 1.5, -6), v3(10, 3, 12), 62, 0x9aa8ff, 0.25); scene.add(dust);
   return { scene, figs, top, hemi, dust };
 }
+
+// =====================================================================
+// EL HOMBRE DEL SOMBRERO: figura de sombra alta, abrigo largo, sombrero de ala, sin cara
+// =====================================================================
+export function makeHatMan(scale = 1.13) {
+  const f = makeFigure({ shadow: true, male: true });
+  f.root.scale.setScalar(scale);
+  const blk = M.std({ color: 0x040405, roughness: 0.75 });
+  const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.31, 1.05, 20, 1, true), blk); coat.material.side = THREE.DoubleSide;
+  coat.position.y = -0.36; coat.castShadow = true; f.hips.add(coat);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.2, 0.16, 16, 1, true), blk); collar.position.y = 0.6; f.spine.add(collar);
+  const hat = new THREE.Group(); hat.position.set(0, 0.085, -0.005); hat.rotation.x = -0.06; f.head.add(hat);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.012, 32), blk); brim.castShadow = true; hat.add(brim);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.118, 0.17, 24), blk); crown.position.y = 0.09; crown.castShadow = true; hat.add(crown);
+  const dent = new THREE.Mesh(new THREE.SphereGeometry(0.105, 20, 8, 0, PI * 2, 0, PI / 2), blk); dent.scale.y = 0.25; dent.position.y = 0.175; hat.add(dent);
+  f.coat = coat; f.hat = hat;
+  // sombra pura: negro sin brillo (se recorta contra la luz del fondo)
+  const voidM = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
+  f.root.traverse((o) => { if (o.isMesh && o.material !== f.eyeM) o.material = voidM; });
+  return f;
+}
+
+// Cama sencilla con alguien durmiendo (para escenas de sueños / montajes)
+export function makeSleeperBed(scene, female = true, seed = 1) {
+  const g = new THREE.Group(); scene.add(g);
+  const woodD = M.std({ color: 0x2a1c12, roughness: 0.6 });
+  const base = box(1.0, 0.32, 2.0, woodD); base.position.y = 0.16; g.add(base);
+  const mat = rbox(0.95, 0.18, 1.95, 0.05, M.std({ color: 0xcfcac0 })); mat.position.y = 0.41; g.add(mat);
+  const pil = rbox(0.6, 0.12, 0.35, 0.05, M.std({ color: 0xe2ddd2 })); pil.position.set(0, 0.55, -0.78); g.add(pil);
+  const f = makeFigure(female ? { gown: 0x8c8a84 } : { male: true, gown: 0x6c7a8c, pants: 0x3a3e46 });
+  f.root.rotation.x = -PI / 2; f.root.position.set(0, 0.56, 1.0); g.add(f.root);
+  const bl = rbox(0.98, 0.14, 1.45, 0.06, M.std({ color: [0x3f4a5e, 0x5a4a3e, 0x4a5a4a][seed % 3], roughness: 1 })); bl.position.set(0, 0.62, 0.22); g.add(bl);
+  return { group: g, fig: f };
+}

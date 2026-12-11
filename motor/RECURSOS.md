@@ -10,11 +10,13 @@
 | `buildRoom()` | Habitación con la cama y el doble durmiente (boca que se mueve con la voz: `mouth` + `venv(t)`), puerta | 02 |
 | `buildLab()` | Laboratorio de aislamiento: sala de azulejos con 5 catres, mesa y sillas (`seats`), cristal de observación con huellas (`handsM`) y vaho (`fogM`), sala de científicos con monitores, puerta de acero (`hinge`, `doorLight`) a un pasillo blanco, cámara de vigilancia (`CAMPOS`, `ledM`), marcas de días en la pared (`setDays(n)`), 5 sujetos (`subjects`, con boca) y 3 científicos (`scientists`); `lights(nivel, t, parpadeo)`, `reset()` | 03 |
 | `buildVoid()` | El vacío de los sueños: niebla azul oscura, suelo mojado y filas de siluetas negras con ojos rojos (`figs`) | 03 |
+| `makeSleeperBed(scene)` | Cama con alguien durmiendo, para montajes («miles de personas soñando») | 04 |
 | `makeRoom({w,d,h,...})` | Caja de habitación genérica para construir escenarios nuevos | — |
 
 ## Personajes (maniquíes, `builders.js`)
 - `makeFigure({gown, skin, hair, male, pants, shadow})` → `{root, hips, spine, neckG, head, eyes, eyeM, armL, armR, legL, legR}`.
   `male:true` pelo corto + pantalón; `shadow:true` figura negra (la sombra / el otro).
+- `makeHatMan()` el hombre del sombrero: sombra negra pura (alto, abrigo largo, sombrero, sin cara). Se lee como silueta: ponlo delante de algo iluminado (ventana con luna, techo con `PointLight`, niebla clara).
 - `makeHero(scene)` protagonista masculino; `eyeGlow(fig, 0.13)` + `setEyes(fig, 0..1)` ojos que brillan;
   `blobShadow(scene)` sombra de contacto; `addMouth(fig)` + `setMouth(fig, venv(t))` boca que habla con tu voz.
 - Poses: `kneelPose(f, suplica)` (de rodillas, manos juntas), `seatPose(f)` (sentado en silla/catre), `standPose`, `walkPose(f, fase, amp, run)`, `poseSitting`, `poseHoldingBox`; `gait(t, [t0,t1,pasos/s], zancada)`
@@ -52,4 +54,6 @@ mide la claridad (≥ 12 dB).
 9. **Voz doblada**: `pitch_shift(V_tramo, 0.8)` mezclado bajo la frase de la criatura.
 10. **La cabeza que gira**: un personaje gira la cabeza de forma imposible hacia la cámara de vigilancia (crujido + visión nocturna); luego todos lo hacen a la vez.
 11. **La cara en la almohada / en la tela**: un relieve con cuencas oscuras que asoma junto al protagonista; pupilas rojas al hablar.
-12. **Final**: la cara se abalanza a cámara + `screech` + `boom` + negro seco (`hardEnd`) + subtítulo `'big'`.
+12. **Más cerca cada noche**: cámara de la habitación en visión nocturna, un corte por noche y la figura cada vez más cerca de la cama (zap + golpe en cada corte).
+13. **Desde su almohada**: punto de vista de la víctima paralizada; la silueta inclinada encima, recortada contra el techo; su voz doblada grave.
+14. **Final**: la cara se abalanza a cámara + `screech` + `boom` + negro seco (`hardEnd`) + subtítulo `'big'`.
