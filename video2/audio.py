@@ -356,10 +356,15 @@ fx = reverb(fx, 1.6, 0.3)
 amb = reverb(amb, 1.0, 0.15)
 
 # Voz delante: ambiente y efectos más bajos y apartándose cuando hablas (como en el vídeo de los golpes)
-AMB_G, FX_G = 0.5, 0.5
-venv = np.convolve(np.abs(V), np.ones(4800) / 4800, mode='same')
+AMB_G, FX_G = 0.3, 0.36
+def movavg(x, n):
+    c = np.cumsum(np.concatenate([np.zeros(n // 2 + 1), x, np.zeros(n // 2)]))
+    return (c[n:] - c[:-n])[:len(x)] / n
+
+
+venv = movavg(np.abs(V), 4800)
 act = np.clip(venv / (np.percentile(venv, 99) * 0.25), 0, 1)
-act = np.convolve(act, np.hanning(int(0.3 * SR)) / np.hanning(int(0.3 * SR)).sum(), mode='same')  # ataque/caída suaves
+act = movavg(movavg(act, int(0.15 * SR)), int(0.15 * SR))  # ataque/caída suaves
 mix = V + amb * AMB_G * (1 - 0.6 * act) + fx * FX_G * (1 - 0.45 * act)
 np.save('out/stems_check.npy', np.array([np.sqrt(np.mean(V[act > 0.5] ** 2)), np.sqrt(np.mean(((amb * AMB_G * (1 - 0.6 * act) + fx * FX_G * (1 - 0.45 * act)))[act > 0.5] ** 2))]))
 L = mix + amb * 0.02 * np.sin(2 * np.pi * 0.05 * t)
