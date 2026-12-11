@@ -119,13 +119,26 @@ function layout(words, font, maxW) {
 
 function bigText(txt, t, s, alpha, size0) {
   const k = clamp((t - s.a) / 0.5);
-  const size = size0 * (1.25 - 0.25 * smooth(k * 3));
+  // frases largas: en dos líneas y encogidas para que nunca se salgan por los lados
+  ctx.font = `900 ${size0}px Montserrat`;
+  let lines = [txt];
+  if (ctx.measureText(txt).width > W * 0.9 && txt.includes(' ')) {
+    const w = txt.split(' '); let best = null;
+    for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '); const m = Math.max(ctx.measureText(a).width, ctx.measureText(b).width); if (!best || m < best[0]) best = [m, [a, b]]; }
+    lines = best[1];
+  }
+  const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+  const fit = Math.min(1, (W * 0.88) / (widest * 1.25));
+  const size = size0 * fit * (1.25 - 0.25 * smooth(k * 3));
   const jx = noise1(t * 60, 1) * 18 * (1 - k), jy = noise1(t * 57, 2) * 18 * (1 - k);
   ctx.font = `900 ${size}px Montserrat`; ctx.textAlign = 'center';
   ctx.globalAlpha = alpha;
-  ctx.shadowColor = 'rgba(160,0,0,0.9)'; ctx.shadowBlur = 40;
-  ctx.lineWidth = 22; ctx.strokeStyle = '#000'; ctx.strokeText(txt, W / 2 + jx, H * 0.66 + jy);
-  ctx.shadowBlur = 0; ctx.fillStyle = '#e8261f'; ctx.fillText(txt, W / 2 + jx, H * 0.66 + jy);
+  lines.forEach((l, i) => {
+    const y = H * 0.66 + jy + (i - (lines.length - 1) / 2) * size * 0.95;
+    ctx.shadowColor = 'rgba(160,0,0,0.9)'; ctx.shadowBlur = 40;
+    ctx.lineWidth = 22; ctx.strokeStyle = '#000'; ctx.strokeText(l, W / 2 + jx, y);
+    ctx.shadowBlur = 0; ctx.fillStyle = '#e8261f'; ctx.fillText(l, W / 2 + jx, y);
+  });
 }
 
 function drawSubs(t) {
