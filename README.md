@@ -15,6 +15,7 @@ Fábrica de vídeos verticales (YouTube Shorts) para historias de miedo narradas
 | 4 | El hombre del sombrero | `historias/04-el-hombre-del-sombrero` |
 | 5 | Las cartas | `historias/05-las-cartas` |
 | 6 | La luz del campo | `historias/06-la-luz-del-campo` |
+| 8 | El tercer plato | `historias/08-el-tercer-plato` |
 
 - Instrucciones de trabajo: [`CLAUDE.md`](CLAUDE.md)
 - Catálogo de escenarios, personajes, sonidos y sustos: [`motor/RECURSOS.md`](motor/RECURSOS.md)
