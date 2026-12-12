@@ -22,7 +22,7 @@ wait
 : > $D/concat.txt; k=0
 while read -r a b src; do
   if [ "$src" = base ]; then
-    ffmpeg -y -v error -i $D/base.mp4 -vf "trim=start_frame=$a:end_frame=$b,setpts=PTS-STARTPTS" -an \
+    ffmpeg -nostdin -y -v error -i $D/base.mp4 -vf "trim=start_frame=$a:end_frame=$b,setpts=PTS-STARTPTS" -an \
       -c:v libx264 -preset medium -crf 17 -pix_fmt yuv420p $D/seg$k.mp4
   else
     cp $D/$src.mp4 $D/seg$k.mp4
