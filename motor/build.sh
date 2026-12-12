@@ -16,6 +16,13 @@ import json,re; c=json.load(open('$H/historia.json'))
 v=c.get('video') or re.sub(r'^\d+-','','$SLUG').replace('-','_')+'_short.mp4'
 print(round((c.get('gancho',{}).get('segundos',0)+c['duracion'])*30), v)")
 mkdir -p $H/out
+# Subtítulos sincronizados con la voz: si alguno va >0.35 s por delante/detrás, no se renderiza.
+if ! python3 motor/herramientas/sincro.py $SLUG --strict > $H/out/sincro.txt; then
+  grep -E "POR (DELANTE|DETRÁS)|peor" $H/out/sincro.txt | grep -v "no cuenta"
+  echo "!! Los subtítulos no van con la voz. Arréglalo con: python3 motor/herramientas/sincro.py $SLUG --fix"
+  echo "   (o FORZAR=1 motor/build.sh $SLUG si ya lo has revisado a mano)"
+  [ "${FORZAR:-0}" = 1 ] || exit 1
+fi
 echo "== $SLUG: $TOTAL fotogramas en $P procesos -> $H/$VIDEO"
 T0=$(date +%s)
 python3 $H/audio.py &

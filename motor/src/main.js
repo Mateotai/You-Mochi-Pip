@@ -10,7 +10,17 @@ const qp = new URLSearchParams(location.search);
 const SLUG = qp.get('historia');
 const BASE = `/historias/${SLUG}/`;
 const CONF = await (await fetch(BASE + 'historia.json')).json();
-const { SUBS, FPS } = await import(BASE + 'timeline.js');
+const { SUBS, FPS, WARP } = await import(BASE + 'timeline.js');
+// WARP (opcional, para reparar un vídeo ya montado): [[t_viejo, t_voz], ...]. Los subtítulos van con el reloj
+// de la voz; los planos se escribieron con el reloj viejo, así que se les pasa sceneT(t). Ver sincro.py.
+const sceneT = !WARP ? (t) => t : (t) => {
+  const P = [[0, 0], ...WARP, [1e4, 1e4]];
+  for (let i = 1; i < P.length; i++) if (t <= P[i][1]) {
+    const [o0, n0] = P[i - 1], [o1, n1] = P[i];
+    return o0 + (o1 - o0) * (t - n0) / Math.max(1e-6, n1 - n0);
+  }
+  return t;
+};
 const { buildAllShots } = await import(BASE + 'scenes.js');
 const DURATION = CONF.duracion;
 
@@ -245,7 +255,8 @@ function renderHook(fAll) {
 window.renderFrame = (fAll) => {
   if (fAll < HOOKF) return renderHook(fAll);
   const f = fAll - HOOKF;
-  const t = f / FPS;
+  const tv = f / FPS;          // reloj de la voz (subtítulos)
+  const t = sceneT(tv);        // reloj de los planos
   const NV = nvAt(t), nvNow = CFG.eyeshine || !!NV;
   const shot = shotAt(t);
   const p = shot.update(t) || {};
@@ -272,8 +283,8 @@ window.renderFrame = (fAll) => {
   renderer.render(postScene, postCam);
   ctx.clearRect(0, 0, W, H);
   ctx.drawImage(glc, 0, 0);
-  drawSubs(t);
-  if (nvNow) drawRec(t);
+  drawSubs(tv);
+  if (nvNow) drawRec(tv);
   return out.toDataURL('image/jpeg', 0.94);
 };
 

@@ -27,6 +27,9 @@ cd motor && npm install && cd ..        # solo la primera vez en una sesión nue
 # 1. Crear la historia (copia la plantilla, guarda el audio, alinea el texto)
 motor/herramientas/nueva.sh 03-nombre-corto /ruta/al/audio.opus /ruta/texto.txt
 # 2. Revisar la tabla de alineado; copiar out/subs.auto.js a timeline.js y marcar tipos (reveal/knock/big)
+#    y COMPROBAR LA SINCRONÍA antes de escribir planos (los planos se cortan con estos tiempos):
+python3 motor/herramientas/sincro.py 03-nombre-corto        # 0 subtítulos fuera de ±0.35 s
+python3 motor/herramientas/sincro.py 03-nombre-corto --fix  # -> out/timeline.sincro.js (revisar y copiar)
 # 3. Editar historia.json (gancho, visión nocturna), scenes.js (planos) y audio.py (efectos)
 # 4. Previas rápidas y hoja de contactos
 node motor/render.js 03-nombre-corto --preview-hook 0,0.6
@@ -37,6 +40,19 @@ python3 historias/03-nombre-corto/audio.py             # comprueba la claridad �
 motor/build.sh 03-nombre-corto                         # -> historias/<slug>/<video>.mp4 + portada.jpg
 ```
 Luego: enviar el mp4 (y la portada si ayuda), escribir `PUBLICACION.md` y darle al usuario los 3 bloques.
+
+### Sincronía de subtítulos (sincro.py) — no saltársela
+Pasó en los vídeos 03 y 05: al trocear a mano los tramos largos, los subtítulos acabaron una frase **por
+delante** de la voz. `sincro.py` detecta las sílabas que se oyen en el audio (picos de energía de la voz) y las
+compara con las sílabas del texto de cada subtítulo, anclando los cortes en las pausas reales. Informa del
+desfase de cada subtítulo (positivo = sale antes que la voz) y con `--fix` propone tiempos nuevos.
+- `build.sh` lo ejecuta y **no renderiza** si algún subtítulo pasa de ±0.35 s. Si lo has revisado a mano
+  (frase muy corta, o la voz dice algo que no está en el texto), `FORZAR=1 motor/build.sh <slug>`.
+- Para revisar un tramo a mano: compara los subtítulos con las pausas (`(ok: empieza tras una pausa…)` = bien).
+- **Reparar un vídeo ya montado** sin reescribir planos: pon los SUBS corregidos y añade a timeline.js
+  `export const WARP = [[t_viejo, t_voz], ...]` (inicio viejo → inicio nuevo de cada subtítulo movido). El motor
+  pasa los planos (main.js) y los efectos/envolventes de audio.py (`place`/`env` en sfx.py) al reloj de la voz.
+  Ejemplo: historias/05-las-cartas/timeline.js.
 
 Si el usuario pide un arreglo pequeño, re-renderiza solo el tramo afectado con
 `node motor/render.js <slug> --range a:b --out ...` y empalma (fotogramas del vídeo final, gancho incluido).

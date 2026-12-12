@@ -2,8 +2,8 @@
 // [inicio, fin, texto, tipo]
 export const FPS = 30;
 export const SUBS = [
-  [0.31, 2.05, 'La luz del campo se apagaba cada vez'],
-  [2.08, 3.94, 'que mi abuelo cerraba los ojos.'],
+  [0.31, 2.17, 'La luz del campo se apagaba cada vez'],
+  [2.20, 3.94, 'que mi abuelo cerraba los ojos.'],
   [5.43, 7.15, 'Lo supe la noche que se durmió sentado'],
   [7.20, 9.07, 'y todo el valle se quedó a oscuras.', 'reveal'],
   [10.84, 12.91, 'Le desperté sin querer al apartarle la taza.'],
@@ -23,7 +23,7 @@ export const SUBS = [
   [43.81, 45.17, 'y la casa estaba a oscuras,'],
   [45.34, 46.78, 'no encendería ninguna lámpara.'],
   [49.07, 51.15, 'Esa noche, el abuelo se acostó temprano.'],
-  [52.63, 53.94, 'A las cuatro me despertó el ruido'],
+  [52.25, 53.94, 'A las cuatro me despertó el ruido'],
   [53.97, 55.73, 'de una silla arrastrándose en la cocina.'],
   [57.56, 58.94, 'A través de la puerta entreabierta'],
   [59.22, 60.32, 'vi el mantel en el suelo.'],
@@ -44,7 +44,7 @@ export const SUBS = [
   [93.98, 96.27, 'En el suelo se encendió otra, un poco más pequeña.'],
   [97.38, 98.42, 'Y otra debajo de la mesa.'],
   [100.16, 101.59, 'Vi, con el rabillo del ojo,'],
-  [102.04, 103.74, 'que iban llegando hasta la puerta de la habitación'],
+  [101.62, 103.74, 'que iban llegando hasta la puerta de la habitación'],
   [103.87, 104.71, 'donde dormía mi hijo.', 'reveal'],
   [106.44, 108.18, 'Lo cogí en brazos sin encender nada.'],
   [109.33, 110.71, 'Le puse la mano sobre los ojos'],

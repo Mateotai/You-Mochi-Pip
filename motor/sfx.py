@@ -44,7 +44,29 @@ def setup(story_file, seed=11):
     N = int(SR * CONF['duracion'])
     t = np.arange(N) / SR
     rng = np.random.default_rng(seed)
+    _load_warp()
     return CONF, N, t
+
+
+WARP = None   # [[t_viejo, t_voz], ...] de timeline.js: mueve efectos y envolventes al reloj de la voz
+
+
+def _load_warp():
+    global WARP
+    js = os.path.join(HDIR, 'timeline.js')
+    if 'WARP' not in open(js, encoding='utf-8').read():
+        WARP = None; return
+    code = "import(process.argv[1]).then(m => console.log(JSON.stringify(m.WARP || null)))"
+    out = subprocess.run(['node', '-e', code, 'file://' + os.path.abspath(js)], capture_output=True, text=True, check=True).stdout
+    w = json.loads(out)
+    WARP = None if not w else (np.array([0] + [a for a, b in w] + [1e4]), np.array([0] + [b for a, b in w] + [1e4]))
+    if WARP is not None:
+        print('WARP activo: efectos y ambiente pasan del reloj viejo al de la voz (%d puntos)' % len(w))
+
+
+def warp(x):
+    """Tiempo del reloj viejo (como se escribió audio.py) -> reloj de la voz."""
+    return x if WARP is None else float(np.interp(x, WARP[0], WARP[1]))
 
 
 def nv_ranges(nv):
@@ -70,6 +92,8 @@ def decode(path):
 def env(points, tt=None):
     """Envolvente lineal por puntos [(segundo, valor), ...] sobre el tiempo de la narración."""
     xs, ys = zip(*points)
+    if tt is None and WARP is not None:
+        xs = np.interp(xs, WARP[0], WARP[1])
     return np.interp(t if tt is None else tt, xs, ys)
 
 
@@ -97,6 +121,8 @@ def reverb(x, secs=1.6, wet=0.35, decay=4.5, seed=3):
 
 
 def place(buf, sig, at, gain=1.0):
+    if WARP is not None and len(buf) == N:   # solo en pistas de la narración (no en el gancho)
+        at = warp(at)
     i = int(at * SR)
     if i < 0:
         sig = sig[-i:]; i = 0
