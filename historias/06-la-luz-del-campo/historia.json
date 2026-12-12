@@ -1,0 +1,13 @@
+{
+  "titulo": "La luz del campo",
+  "video": "la_luz_del_campo_short.mp4",
+  "duracion": 145.0,
+  "gancho": {
+    "segundos": 1.3,
+    "lineas": [
+      "NO LA MIRES",
+      "DE FRENTE"
+    ]
+  },
+  "vision_nocturna": null
+}
