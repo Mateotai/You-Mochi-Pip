@@ -13,6 +13,7 @@ Fábrica de vídeos verticales (YouTube Shorts) para historias de miedo narradas
 | 2 | La esquina que no terminaba | `historias/02-la-esquina-que-no-terminaba` |
 | 3 | El experimento del sueño | `historias/03-el-experimento-del-sueno` |
 | 4 | El hombre del sombrero | `historias/04-el-hombre-del-sombrero` |
+| 5 | Las cartas | `historias/05-las-cartas` |
 
 - Instrucciones de trabajo: [`CLAUDE.md`](CLAUDE.md)
 - Catálogo de escenarios, personajes, sonidos y sustos: [`motor/RECURSOS.md`](motor/RECURSOS.md)

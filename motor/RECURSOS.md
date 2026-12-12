@@ -11,6 +11,7 @@
 | `buildLab()` | Laboratorio de aislamiento: sala de azulejos con 5 catres, mesa y sillas (`seats`), cristal de observación con huellas (`handsM`) y vaho (`fogM`), sala de científicos con monitores, puerta de acero (`hinge`, `doorLight`) a un pasillo blanco, cámara de vigilancia (`CAMPOS`, `ledM`), marcas de días en la pared (`setDays(n)`), 5 sujetos (`subjects`, con boca) y 3 científicos (`scientists`); `lights(nivel, t, parpadeo)`, `reset()` | 03 |
 | `buildVoid()` | El vacío de los sueños: niebla azul oscura, suelo mojado y filas de siluetas negras con ojos rojos (`figs`) | 03 |
 | `makeSleeperBed(scene)` | Cama con alguien durmiendo, para montajes («miles de personas soñando») | 04 |
+| Historia 05 (`scenes.js`) | Casa con pared de ladrillo (ladrillo suelto + diente que brilla), cocina con tabla que se levanta, río de noche con salpicadura, fachada de escuela, **aula** con pupitres, pizarra y **cuarto de limpieza** (puerta con cerradura, luz y sombra de pies por debajo). Objetos: `makeKey`, `makeTooth`, `makeLetter(letterTex)` (papel de colegio con margen rojo y letra ilegible), `makeTorch` (linterna con haz visible), `ghostify` (figura fantasma), `addSmile`, `addGapMouth` (boca con un diente que falta). Cópialos si los necesitas | 05 |
 | `makeRoom({w,d,h,...})` | Caja de habitación genérica para construir escenarios nuevos | — |
 
 ## Personajes (maniquíes, `builders.js`)
@@ -56,4 +57,7 @@ mide la claridad (≥ 12 dB).
 11. **La cara en la almohada / en la tela**: un relieve con cuencas oscuras que asoma junto al protagonista; pupilas rojas al hablar.
 12. **Más cerca cada noche**: cámara de la habitación en visión nocturna, un corte por noche y la figura cada vez más cerca de la cama (zap + golpe en cada corte).
 13. **Desde su almohada**: punto de vista de la víctima paralizada; la silueta inclinada encima, recortada contra el techo; su voz doblada grave.
-14. **Final**: la cara se abalanza a cámara + `screech` + `boom` + negro seco (`hardEnd`) + subtítulo `'big'`.
+14. **La hoja por debajo de la puerta**: luz bajo la puerta, la sombra de unos pies y un papel que sale despacio (roce de papel).
+15. **El ojo de la cerradura**: el agujero se enciende cuando habla «la otra voz».
+16. **Recuerdo**: tinte sepia, glitch al entrar y salir, caja de música desafinada de fondo.
+17. **Final**: la cara se abalanza a cámara + `screech` + `boom` + negro seco (`hardEnd`) + subtítulo `'big'`.
