@@ -102,16 +102,42 @@ const out = document.createElement('canvas'); out.width = W; out.height = H;
 const ctx = out.getContext('2d');
 document.body.appendChild(out);
 
+// Tiempos de cada palabra medidos en la voz (palabras.json, lo escribe motor/herramientas/sincro.py).
+// Sin ese archivo se reparten por letras entre inicio y fin del subtítulo.
+const PAL = await fetch(BASE + 'palabras.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+// Modo de subtítulos: 'grupos' (por defecto: 2-3 palabras cada vez, nunca se lee por delante de la voz)
+// o 'frase' (la frase entera, como en los primeros vídeos).
+const SUB_MODE = CONF.subtitulos || 'grupos';
 const subs = SUBS.map((s, i) => {
   const [a, b, text, kind] = s;
   const words = text.split(' ');
-  const wts = words.map((w) => w.replace(/[^\p{L}]/gu, '').length + 1.5);
-  const tot = wts.reduce((x, y) => x + y, 0);
-  let acc = a;
-  const wt = words.map((w, j) => { const st = acc; acc += (b - a) * wts[j] / tot; return [st, acc]; });
+  let wt;
+  const pw = PAL && PAL.subs && PAL.subs[i];
+  if (pw && pw.length === words.length) {
+    wt = pw.map((st, j) => [st, j + 1 < pw.length ? pw[j + 1] : Math.max(b, st + 0.2)]);
+  } else {
+    const wts = words.map((w) => w.replace(/[^\p{L}]/gu, '').length + 1.5);
+    const tot = wts.reduce((x, y) => x + y, 0);
+    let acc = a;
+    wt = words.map((w, j) => { const st = acc; acc += (b - a) * wts[j] / tot; return [st, acc]; });
+  }
+  // grupos de hasta 3 palabras (y ~20 letras); se corta también tras una coma o un punto
+  const groups = []; let cur = [], len = 0;
+  words.forEach((w, j) => {
+    if (cur.length && (cur.length >= 3 || len + w.length > 15)) { groups.push(cur); cur = []; len = 0; }
+    cur.push(j); len += w.length + 1;
+    if (/[.,:;?!…]["»”]?$/.test(w)) { groups.push(cur); cur = []; len = 0; }
+  });
+  if (cur.length) groups.push(cur);
+  // un grupo de una sola palabra corta se une al anterior si cabe
+  for (let g = groups.length - 1; g > 0; g--) {
+    const prev = groups[g - 1], gg = groups[g];
+    const w0 = words[prev[prev.length - 1]];
+    if (gg.length === 1 && words[gg[0]].length <= 4 && prev.length < 3 && !/[.,:;?!…]["»”]?$/.test(w0)) { prev.push(gg[0]); groups.splice(g, 1); }
+  }
   const next = SUBS[i + 1] ? SUBS[i + 1][0] : DURATION;
   const hold = Math.min(next - 0.06, b + (kind === 'knock' ? 0.45 : kind === 'big' ? 0.55 : 0.85));
-  return { a, b, hold, words, wt, kind };
+  return { a, b, hold, words, wt, kind, groups };
 });
 
 function layout(words, font, maxW) {
@@ -160,18 +186,24 @@ function drawSubs(t) {
   ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   if (s.kind === 'knock') { bigText('TOC', t, s, alpha, 210); ctx.restore(); return; }
   if (s.kind === 'big') { bigText(s.words.join(' ').toUpperCase(), t, s, alpha, 190); ctx.restore(); return; }
-  const size = s.kind === 'reveal' ? 92 : s.kind === 'title' ? 96 : 76;
+  // grupo visible: el último cuyo primer palabra ya ha empezado (con 0.05 s de margen)
+  let gi = 0, words = s.words, idx = s.words.map((w, i) => i), gStart = s.a;
+  if (SUB_MODE === 'grupos') {
+    for (let g = 0; g < s.groups.length; g++) if (t >= s.wt[s.groups[g][0]][0] - 0.05) gi = g;
+    idx = s.groups[gi]; words = idx.map((i) => s.words[i]); gStart = Math.max(s.a, s.wt[idx[0]][0] - 0.05);
+  }
+  const size = SUB_MODE === 'grupos' ? (s.kind === 'reveal' ? 104 : 96) : s.kind === 'reveal' ? 92 : s.kind === 'title' ? 96 : 76;
   const font = `900 ${size}px Montserrat`;
-  const { lines, space } = layout(s.words, font, 900);
+  const { lines, space } = layout(words, font, 900);
   const lh = size * 1.22;
   const y0 = H * 0.685 - (lines.length - 1) * lh / 2;
-  const pop = 0.92 + 0.08 * smooth((t - s.a) / 0.18);
+  const pop = 0.92 + 0.08 * smooth((t - gStart) / 0.14);
   ctx.translate(W / 2, H * 0.685); ctx.scale(pop, pop); ctx.translate(-W / 2, -H * 0.685);
   ctx.globalAlpha = alpha;
   lines.forEach((ln, li) => {
     let x = W / 2 - ln.w / 2; const y = y0 + li * lh;
     for (const it of ln.items) {
-      const [ws, we] = s.wt[it.i];
+      const [ws, we] = s.wt[idx[it.i]];
       const active = t >= ws && t < we + 0.05 && t <= s.b + 0.05;
       const spoken = t >= ws;
       const cx = x + it.ww / 2;

@@ -243,7 +243,37 @@ def main():
                 f.write('  [%.2f, %.2f, %s%s],\n' % (max(a, 0), z, json.dumps(s[2], ensure_ascii=False), extra))
             f.write('];\n')
         print('->', os.path.relpath(out, ROOT))
+    # tiempos de cada palabra, medidos en la voz (los usa main.js para los subtítulos por grupos)
+    pal = word_times(subs, pk)
+    with open(os.path.join(hdir, 'palabras.json'), 'w', encoding='utf-8') as f:
+        json.dump({'subs': pal}, f, separators=(',', ':'))
     sys.exit(1 if bad and '--strict' in sys.argv else 0)
+
+
+def word_times(subs, pk):
+    """Para cada subtítulo, el instante en que empieza cada palabra: la sílaba k del texto cae en el núcleo
+    proporcional de la voz dentro del tramo del subtítulo (así se respetan las pausas internas)."""
+    out = []
+    for i, s in enumerate(subs):
+        a, b = s[0], s[1]
+        end = min(subs[i + 1][0], b + 0.4) if i + 1 < len(subs) else b + 0.4
+        P = pk[(pk >= a - 0.05) & (pk < end)]
+        words = s[2].split(' ')
+        ws = [syllables(w) for w in words]
+        e = sum(ws)
+        times, c = [], 0
+        for k, w in enumerate(words):
+            if k == 0:
+                tk = a
+            elif len(P) and e:
+                j = min(len(P) - 1, int(c * len(P) / e + 0.5))
+                tk = max(P[j] - 0.1, times[-1] + 0.08)
+            else:
+                tk = a + (b - a) * c / max(e, 1)
+            times.append(round(float(min(tk, max(a, b - 0.05))), 3))
+            c += ws[k]
+        out.append(times)
+    return out
 
 
 if __name__ == '__main__':
