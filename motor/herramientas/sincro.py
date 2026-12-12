@@ -216,9 +216,7 @@ def main():
         d = a - s[0]           # positivo: la voz empieza después que el subtítulo -> subtítulo POR DELANTE
         flag = ''
         short = e <= 3.5        # «dijo:», «Hijo,»: muy pocas sílabas, el detector no basta
-        if abs(d) > LIMIT and local_ok(i, s):
-            flag = '  (ok: empieza tras una pausa y sus sílabas cuadran)'
-        elif abs(d) > LIMIT:
+        if abs(d) > LIMIT:
             flag = '  <-- POR DELANTE' if d > 0 else '  <-- POR DETRÁS'
             if short:
                 flag += ' (frase muy corta: revisar a mano, no cuenta)'

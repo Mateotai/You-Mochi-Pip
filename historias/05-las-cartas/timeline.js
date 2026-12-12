@@ -5,11 +5,11 @@ export const SUBS = [
   [0.26, 1.56, "La primera carta decía"],
   [1.58, 4.16, "que mi madre había escondido un diente"],
   [4.18, 5.98, "debajo del tercer ladrillo."],
-  [6.00, 8.06, "Mi madre llevaba doce años muerta."],
-  [8.08, 11.30, "El diente aún estaba caliente.", 'reveal'],
-  [11.94, 13.32, "La carta no tenía firma."],
-  [14.90, 16.83, "Era papel de colegio,"],
-  [16.85, 20.41, "con una línea roja en el margen."],
+  [6.00, 9.35, "Mi madre llevaba doce años muerta."],
+  [10.50, 12.90, "El diente aún estaba caliente.", 'reveal'],
+  [14.90, 16.50, "La carta no tenía firma."],
+  [16.85, 18.50, "Era papel de colegio,"],
+  [18.58, 20.45, "con una línea roja en el margen."],
   [21.21, 23.33, "Encontré otra igual en el buzón del vecino."],
   [24.00, 27.09, "A él le decía que levantara una tabla de su cocina."],
   [27.49, 29.12, "Debajo había una llave"],
@@ -64,8 +64,8 @@ export const SUBS = [
 // por delante de la voz. SUBS ya está en el reloj de la voz; los planos (scenes.js), T y audio.py siguen
 // escritos en el reloj viejo y el motor los traslada con WARP: [t_viejo, t_voz].
 export const WARP = [
-  [0.30, 0.26], [1.30, 1.58], [2.80, 4.18], [3.92, 6.00], [7.08, 8.08], [10.45, 11.94], [12.02, 14.90],
-  [15.25, 16.85], [16.92, 21.21], [21.29, 24.00], [24.08, 27.49], [25.55, 29.14], [27.80, 32.11],
+  [0.30, 0.26], [1.30, 1.58], [2.80, 4.18], [3.92, 6.00], [7.08, 10.50], [10.45, 14.90], [12.02, 16.85],
+  [15.25, 18.58], [16.92, 21.21], [21.29, 24.00], [24.08, 27.49], [25.55, 29.14], [27.80, 32.11],
   [32.22, 36.51], [36.70, 39.50], [39.62, 42.38], [42.45, 43.10], [45.28, 44.96], [48.80, 48.81],
 ];
 // Momentos clave (mismos números en audio.py)

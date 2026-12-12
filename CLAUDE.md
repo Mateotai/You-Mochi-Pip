@@ -48,7 +48,12 @@ compara con las sílabas del texto de cada subtítulo, anclando los cortes en la
 desfase de cada subtítulo (positivo = sale antes que la voz) y con `--fix` propone tiempos nuevos.
 - `build.sh` lo ejecuta y **no renderiza** si algún subtítulo pasa de ±0.35 s. Si lo has revisado a mano
   (frase muy corta, o la voz dice algo que no está en el texto), `FORZAR=1 motor/build.sh <slug>`.
-- Para revisar un tramo a mano: compara los subtítulos con las pausas (`(ok: empieza tras una pausa…)` = bien).
+- **No anules a mano lo que propone `--fix` basándote solo en las pausas**: en el vídeo 05 lo hice y el tramo
+  8–21 s quedó 2–3 s adelantado. Para desempatar usa las eses/jotas de la voz (siseos agudos: s, z, ce/ci,
+  j, ge/gi), que dicen qué frase suena; y si el usuario dice dónde falla, eso manda.
+- `sincro.py` también escribe `palabras.json` (inicio de cada palabra medido en la voz). main.js muestra los
+  subtítulos en grupos de 2-3 palabras con esos tiempos (modo por defecto; `"subtitulos": "frase"` en
+  historia.json para el modo antiguo). Con la frase entera en pantalla el texto se lee antes que la voz.
 - **Reparar un vídeo ya montado** sin reescribir planos: pon los SUBS corregidos y añade a timeline.js
   `export const WARP = [[t_viejo, t_voz], ...]` (inicio viejo → inicio nuevo de cada subtítulo movido). El motor
   pasa los planos (main.js) y los efectos/envolventes de audio.py (`place`/`env` en sfx.py) al reloj de la voz.
